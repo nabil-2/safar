@@ -1,5 +1,5 @@
 import { DAY, HOUR, MIN, clamp } from '../astro/math'
-import { schedule, type Moment, type Times } from '../astro/schedule'
+import { displayTime, schedule, type Moment, type Times } from '../astro/schedule'
 import { rounded, type Rules, type EventKey } from '../astro/rules'
 import { zoneAt } from '../geo/time'
 import { along, endOf, startOf } from './path'
@@ -67,9 +67,16 @@ function event(
   return {
     key,
     t: point.t,
-    display: rounded(point.t, basis === 'cutoff' ? 'imsak' : key, rules.rounding),
+    // A genuine crossing uses the calendar's presentation, including its
+    // precautionary Imsak + Fajr cap. A discontinuity has no local root.
+    display:
+      direction === 'rule-change'
+        ? rounded(point.t, basis === 'cutoff' ? 'imsak' : key, rules.rounding)
+        : displayTime(times, key, rules)!,
     point,
     basis,
+    skippedOffset: times[key].skippedOffset,
+    conflict: times[key].conflict,
     direction,
     leg: idx,
     zone: zoneAt(point),

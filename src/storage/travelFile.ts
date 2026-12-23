@@ -80,6 +80,8 @@ export async function travelFile(j: Journey, prefs: Pick<Prefs, 'twelve' | 'feet
         ' · ' +
         height(e.point.altitude) +
         (e.point.gap ? ' · interpolated' : '') +
+        (e.skippedOffset ? ' · offset skipped' : '') +
+        (e.conflict ? ' · check overlapping times' : '') +
         (e.direction === 'forward' ? '' : ' · ' + e.direction)
       : trackDescription(legs[r.leg])
     return `<button class="entry ${e ? '' : 'mark'}" data-at="${r.t}">

@@ -15,6 +15,8 @@ export type Basis =
   | 'adjusted'
   | 'interval'
   | 'midnight'
+  | 'short-night'
+  | 'moonsighting'
   | 'seasonal'
   | 'reference'
   | 'duration'
@@ -25,6 +27,8 @@ export type Basis =
 export interface Moment {
   time: number | null
   basis: Basis
+  skippedOffset?: boolean
+  conflict?: boolean
 }
 export type Times = Record<EventKey, Moment>
 export const missing = (): Moment => ({ time: null, basis: 'unavailable' })
@@ -33,7 +37,17 @@ export const at = (time: number, basis: Basis = 'solar'): Moment =>
 export const shift = (event: Moment, minutes: number): Moment =>
   event.time === null ? event : at(event.time + minutes * MIN, event.basis)
 export const isEstimate = (basis: Basis) =>
-  ['polar', 'seasonal', 'reference', 'duration', 'nearest', 'fraction', 'midnight'].includes(basis)
+  [
+    'polar',
+    'seasonal',
+    'short-night',
+    'moonsighting',
+    'reference',
+    'duration',
+    'nearest',
+    'fraction',
+    'midnight',
+  ].includes(basis)
 
 interface Frame {
   noon: number
@@ -156,9 +170,15 @@ export function rawDay(site: Observer, near: number, r: Rules, box?: Bounds): Ti
   if (r.maghribAngle > 0) find('maghrib', -r.maghribAngle - o.dip, false)
   else result.maghrib = result.sunset
   ordinary('imsak', o.twilight(r.imsakAngle), true, -r.imsakAngle)
+  const midnightDawn =
+    r.high === 'midnight' ||
+    (method &&
+      r.extraFajr &&
+      (r.dawnPolicy === 'midnight' ||
+        (r.dawnPolicy === 'auto' && ['seasonal', 'third'].includes(r.high))))
   if (
     result.imsak.time == null &&
-    (r.high === 'midnight' || (method && r.extraFajr)) &&
+    midnightDawn &&
     m < 0 &&
     (result.sunrise.time != null || 90 - Math.abs(far - n.dec) < 0) &&
     m >= -r.imsakAngle
@@ -167,6 +187,10 @@ export function rawDay(site: Observer, near: number, r: Rules, box?: Bounds): Ti
   }
   find('fajr', o.dawn, true)
   if (method && r.extraFajr && result.imsak.time != null) {
+    // At the transition one edge of a city may still reach the Fajr
+    // depression while the poleward edge no longer does. Use the surviving
+    // crossing before considering the lower-passage rule (eqs. 6.16–17).
+    if (box && result.fajr.time == null) find('fajr', o.dawn, true, 'solar', close)
     if (lower(west, close, true) >= o.dawn - 1 / 60) {
       find('fajr', lower(west, close, true) + 1 / 60, true, 'midnight', close)
     }
@@ -202,7 +226,9 @@ export function rawDay(site: Observer, near: number, r: Rules, box?: Bounds): Ti
     if (
       event.time != null &&
       (result.dhuhr.time == null ||
-        event.time < result.dhuhr.time + (method ? 5 : 0) * MIN ||
+        event.time <
+          result.dhuhr.time +
+            (method ? 5 : r.high !== 'none' && r.polar !== 'none' ? 1 : 0) * MIN ||
         (result.sunset.time != null && event.time >= result.sunset.time))
     )
       result[key] = missing()

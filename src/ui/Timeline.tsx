@@ -142,6 +142,12 @@ export function Timeline({
                       : l.label || displayName(l)}
                   </small>
                   {e?.point.gap && <small className="warning">Interpolated position</small>}
+                  {e?.conflict && (
+                    <small className="warning">Overlapping times · check settings</small>
+                  )}
+                  {e?.skippedOffset && (
+                    <small className="warning">Offset skipped to keep times in order</small>
+                  )}
                   {e && e.direction !== 'forward' && (
                     <small className="warning">
                       <ArrowDownUp size={12} />{' '}

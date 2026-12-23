@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { DAY, MIN, wrap } from '../src/astro/math'
 import { ephemeris, passage, solarPosition, sun } from '../src/astro/sun'
 import { horizonDips } from '../src/astro/optics'
+import { seasonalMinutes } from '../src/astro/season'
 import { calendarKeys, convention, highRules, mainKeys, methods } from '../src/astro/rules'
 import { displayTime, schedule, type Times } from '../src/astro/schedule'
 import { clock, instant } from '../src/geo/time'
@@ -51,6 +52,17 @@ test('Six-hour interpolation preserves the solar solution across RA wrap', () =>
     assert.ok(Math.abs(a.dec - b.dec) * 3600 < 0.001)
     assert.ok(Math.abs(wrap(a.ra - b.ra)) * 3600 < 0.001)
     assert.ok(Math.abs(a.equation - b.equation) < 0.00001)
+  }
+})
+
+test('Fajr is still reached on one edge of Berlin on both sides of the summer transition', () => {
+  for (const [date, expected] of [
+    ['2024-05-18', '01:18'],
+    ['2024-07-25', '01:29'],
+  ]) {
+    const times = schedule(berlin, Date.parse(date + 'T12:00Z'), rules, bounds)
+    assert.equal(times.fajr.basis, 'solar')
+    assert.equal(clock(displayTime(times, 'fajr', rules), 'Europe/Berlin'), expected)
   }
 })
 
@@ -142,4 +154,78 @@ test('Polar day, night and twilight, including both exact poles', () => {
 test('Invalid observer input cannot turn into a plausible schedule', () => {
   assert.throws(() => schedule({ ...berlin, lat: 91 }, date, rules))
   assert.throws(() => schedule({ ...berlin, altitude: NaN }, date, rules))
+})
+
+test('Seasonal twilight curves use local winter in both hemispheres', () => {
+  const june = Date.UTC(2026, 5, 21, 12)
+  const december = Date.UTC(2026, 11, 21, 12)
+  for (const [t, lat] of [
+    [june, -55],
+    [december, 55],
+  ]) {
+    assert.ok(Math.abs(seasonalMinutes(t, lat, 0, true) - 103.65) < 1e-8)
+    assert.ok(Math.abs(seasonalMinutes(t, lat, 0, false) - 100.6) < 1e-8)
+  }
+  assert.equal(seasonalMinutes(june, 0, 0, false), 75)
+  const r = convention('moonsighting')
+  const site = { ...berlin, lon: 0, lat: 59 }
+  const d = schedule(site, june, r)
+  const next = schedule(site, june + DAY, r)
+  const seventh = (next.sunrise.time! - d.sunset.time!) / 7
+  assert.equal(d.isha.basis, 'moonsighting')
+  assert.ok(Math.abs(d.isha.time! - d.sunset.time! - seventh) < 1)
+  assert.ok(Math.abs(next.sunrise.time! - next.fajr.time! - seventh) < 1)
+})
+
+test('An alternative dawn rule takes effect even with the thesis corrections enabled', () => {
+  const t = Date.UTC(2026, 5, 21, 12)
+  const r = { ...rules, high: 'seventh' as const }
+  const d = schedule(berlin, t, r)
+  assert.equal(d.fajr.basis, 'fraction')
+  const midnight = schedule(berlin, t, { ...r, dawnPolicy: 'midnight' })
+  assert.equal(midnight.imsak.basis, 'midnight')
+  assert.ok(d.fajr.time! > midnight.fajr.time!)
+  const estimates = schedule(berlin, t, { ...rules, dawnPolicy: 'estimate' })
+  assert.equal(estimates.imsak.basis, 'seasonal')
+})
+
+test('When a fixed Isha reaches dawn the short-night safeguard is explicit and optional', () => {
+  const site = { ...berlin, lat: -80, lon: 0, altitude: 0 }
+  const t = Date.UTC(2026, 9, 15, 12)
+  const r = convention('makkah')
+  const safe = schedule(site, t, r)
+  const next = schedule(site, t + DAY, r)
+  const fixed = schedule(site, t, { ...r, protectInterval: false })
+  assert.equal(safe.isha.basis, 'short-night')
+  assert.ok(safe.isha.time! < next.fajr.time!)
+  assert.equal(fixed.isha.time! - fixed.sunset.time!, 90 * MIN)
+  assert.equal(fixed.isha.conflict, true)
+})
+
+test('Dusk and preset margins preserve sequence in southern summers and short northern days', () => {
+  for (const [lat, month, day] of [
+    [-86, 2, 12],
+    [-86, 3, 9],
+    [86, 0, 8],
+    [-80, 7, 27],
+    [63, 5, 11],
+  ]) {
+    for (const altitude of [0, 11000]) {
+      for (const method of Object.keys(methods)) {
+        const t = Date.UTC(2026, month, day, 12)
+        const r = convention(method)
+        ordered(schedule({ lat, altitude, lon: 0, horizon: 0 }, t, r))
+      }
+    }
+  }
+  const site = { lat: 86, altitude: 0, lon: 0, horizon: 0 }
+  const t = Date.UTC(2026, 0, 8, 12)
+  const r = convention('dubai')
+  assert.equal(schedule(site, t, r).sunrise.skippedOffset, true)
+  assert.equal(schedule(site, t, { ...r, guardOffsets: false }).sunrise.conflict, true)
+  const r2 = convention('tehran')
+  const place = { ...site, lat: -86 }
+  const summer = Date.UTC(2026, 2, 12, 12)
+  assert.equal(schedule(place, summer, { ...r2, high: 'none' }).maghrib.time, null)
+  assert.equal(schedule(place, summer, r2).maghrib.basis, 'fraction')
 })

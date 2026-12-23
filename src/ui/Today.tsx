@@ -139,11 +139,7 @@ export function CompassCard({
   const sunTime = useMemo(() => (detail ? alignment(point, noon) : null), [point, noon, detail])
   return (
     <>
-      <button
-        className="panel compass-card"
-        onClick={() => show(true)}
-        aria-label={'Qibla direction, ' + display + '. Open compass'}
-      >
+      <button className="panel compass-card" onClick={() => show(true)} title="Open Qibla compass">
         <div className="compass-text">
           <h2>Qibla direction</h2>
           <strong>
@@ -215,6 +211,22 @@ export function DayList({
   const columns = full ? moreKeys : mainKeys
   return (
     <div className={'day-list' + (full ? ' extras' : '')}>
+      {!full && mainKeys.some((k) => times[k].conflict) && (
+        <Notice>
+          These settings put two prayer boundaries in the same minute or out of order. Check the
+          high-latitude rule, angles and offsets.
+        </Notice>
+      )}
+      {!full && mainKeys.some((k) => times[k].skippedOffset) && (
+        <Notice>
+          An offset was skipped to keep times in order. Check{' '}
+          {mainKeys
+            .filter((k) => times[k].skippedOffset)
+            .map((k) => names[k])
+            .join(' and ')}
+          .
+        </Notice>
+      )}
       {columns.map((k) => {
         const value = displayTime(times, k, rules)
         const delta = value == null ? 0 : dayDifference(date, localDate(value, zone))
@@ -565,7 +577,9 @@ export function Today({
                 {schools[rules.school]} settings)
               </p>
             )}
-            {rules.offsets[details as PrayerKey] ? (
+            {day[details].skippedOffset ? (
+              <p>The offset would cross another boundary. Safar kept the unshifted time.</p>
+            ) : rules.offsets[details as PrayerKey] ? (
               <p>Time adjustment · {rules.offsets[details as PrayerKey]} minutes</p>
             ) : null}
             <p>

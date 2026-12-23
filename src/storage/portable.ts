@@ -3,7 +3,7 @@ import { names, mainKeys } from '../astro/rules'
 import { displayTime, isEstimate, schedule } from '../astro/schedule'
 import { firstTime, lastTime, where } from '../travel/path'
 import { atZone, localNoon, trackDescription } from '../travel/presentation'
-import { clock, dateLabel, duration, zoneLabel } from '../geo/time'
+import { clock, dateLabel, duration, zoneLabel, dayDifference, localDate } from '../geo/time'
 import { coordinateText, qibla, headingLabel } from '../geo/geometry'
 import { clamp } from '../astro/math'
 
@@ -53,9 +53,14 @@ function change(t: number) {
     const label = document.createElement('span')
     const time = document.createElement('b')
     label.textContent = names[key]
+    const instant = displayTime(times, key, j.rules)
+    const diff = instant == null ? 0 : dayDifference(localDate(t, zone), localDate(instant, zone))
     time.textContent =
-      clock(displayTime(times, key, j.rules), zone, data.twelve) +
-      (isEstimate(times[key].basis) ? ' *' : '')
+      clock(instant, zone, data.twelve) +
+      (diff ? (diff > 0 ? ' +' : ' ') + diff + 'd' : '') +
+      (isEstimate(times[key].basis) ? ' *' : '') +
+      (times[key].skippedOffset ? ' · offset skipped' : '') +
+      (times[key].conflict ? ' · overlap' : '')
     row.append(label, time)
     table.append(row)
   }

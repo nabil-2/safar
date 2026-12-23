@@ -58,6 +58,7 @@ export const highRules = {
   reference: 'Reference latitude · proportional',
   duration: 'Reference latitude · same interval',
   nearest: 'Nearest regular day',
+  moonsighting: 'Moonsighting · seasonal limits',
   seventh: 'One seventh of the night',
   half: 'Middle of the night',
   angle: 'Angle share of the night',
@@ -73,6 +74,8 @@ export const highDescriptions: Record<keyof typeof highRules, string> = {
     'Transfer the elapsed minutes between twilight and the horizon crossing at the reference latitude.',
   nearest:
     'Use the closest date with regular twilight at this latitude, preserving its interval from sunrise or sunset.',
+  moonsighting:
+    'Compare the solar angles with seasonal limits for dawn and general twilight. From 55° in either hemisphere use at most one seventh of the local night.',
   seventh: 'Use one seventh of sunset to sunrise before sunrise and after sunset.',
   half: 'Use the midpoint between sunset and sunrise. Dawn and night prayer may coincide.',
   angle: 'Divide each depression angle by 60 to get the corresponding fraction of the night.',
@@ -114,6 +117,8 @@ export interface Rules {
   whiteAngle: number
   maghribAngle: number
   fixedIsha: number
+  protectInterval: boolean
+  dawnPolicy: 'auto' | 'midnight' | 'estimate'
   ramadan: boolean
   nightEnd: 'dawn' | 'fajr' | 'sunrise'
   asrEnd: 'double' | 'yellowing' | 'sunset'
@@ -126,6 +131,7 @@ export interface Rules {
   temperature: number
   rounding: 'precaution' | 'nearest' | 'up' | 'down'
   offsets: Offsets
+  guardOffsets: boolean
 }
 interface Convention {
   name: string
@@ -137,6 +143,12 @@ interface Convention {
 }
 export const methods: Record<string, Convention> = {
   acaroglu: { name: 'Acaroğlu · four schools', dawn: 18, night: 17 },
+  moonsighting: {
+    name: 'Moonsighting Committee · seasonal',
+    dawn: 18,
+    night: 18,
+    margins: { dhuhr: 5, maghrib: 3 },
+  },
   mwl: { name: 'Muslim World League', dawn: 18, night: 17, margins: { dhuhr: 1 } },
   isna: { name: 'ISNA · North America', dawn: 15, night: 15, margins: { dhuhr: 1 } },
   egypt: { name: 'Egyptian General Authority', dawn: 19.5, night: 17.5, margins: { dhuhr: 1 } },
@@ -168,6 +180,16 @@ export const methods: Record<string, Convention> = {
     night: 16,
     margins: { sunrise: -7, dhuhr: 5, asr: 4, maghrib: 7 },
   },
+  france: { name: 'Muslims of France', dawn: 12, night: 12 },
+  russia: { name: 'Russia · DUM', dawn: 16, night: 15 },
+  gulf: { name: 'Gulf region', dawn: 19.5, night: 17, fixed: 90 },
+  jordan: { name: 'Jordan · Awqaf', dawn: 18, night: 18, margins: { maghrib: 5 } },
+  malaysia: { name: 'Malaysia · 20° convention', dawn: 20, night: 18 },
+  indonesia: { name: 'Indonesia · Kemenag', dawn: 20, night: 18 },
+  algeria: { name: 'Algeria', dawn: 18, night: 17 },
+  morocco: { name: 'Morocco', dawn: 19, night: 17 },
+  tunisia: { name: 'Tunisia', dawn: 18, night: 18 },
+  lisbon: { name: 'Lisbon · Portugal', dawn: 18, night: 17, margins: { maghrib: 3 }, fixed: 80 },
   tehran: { name: 'Institute of Geophysics, Tehran', dawn: 17.7, night: 14, dusk: 4.5 },
   jafari: { name: 'Ja‘fari · Leva Institute', dawn: 16, night: 14, dusk: 4 },
   custom: { name: 'Custom angles', dawn: 18, night: 17 },
@@ -193,7 +215,7 @@ export function convention(method = 'acaroglu', school: School = 'shafii'): Rule
     ...schoolDefaults(school),
     twilight: spec.fixed ? 'interval' : 'red',
     noon: thesis ? 'perceptible' : 'transit',
-    high: thesis ? 'seasonal' : 'angle',
+    high: thesis ? 'seasonal' : method === 'moonsighting' ? 'moonsighting' : 'angle',
     polar: 'proportional',
     portion: thesis ? 'missing' : 'limit',
     latitude: 45,
@@ -207,6 +229,8 @@ export function convention(method = 'acaroglu', school: School = 'shafii'): Rule
     whiteAngle: 19,
     maghribAngle: spec.dusk ?? 0,
     fixedIsha: spec.fixed ?? 90,
+    protectInterval: true,
+    dawnPolicy: 'auto',
     ramadan: false,
     nightEnd: thesis ? 'dawn' : spec.dusk ? 'fajr' : 'sunrise',
     corrections: thesis ? 'thesis' : 'standard',
@@ -216,6 +240,7 @@ export function convention(method = 'acaroglu', school: School = 'shafii'): Rule
     temperature: 10,
     rounding: thesis ? 'precaution' : method === 'singapore' ? 'up' : 'nearest',
     offsets: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0, ...spec.margins },
+    guardOffsets: true,
   }
 }
 

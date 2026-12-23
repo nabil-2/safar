@@ -24,13 +24,23 @@ import {
   type Rules,
 } from '../astro/rules'
 import { displayTime, schedule } from '../astro/schedule'
-import { clock } from '../geo/time'
+import { candidates, clock, localDate } from '../geo/time'
 import type { Prefs } from '../storage/local'
 import { Modal, Numeric, Select, Switch, Tabs } from './common'
 import type { ReactNode } from 'react'
 
 const chooseMethod = Object.fromEntries(Object.entries(methods).map(([k, v]) => [k, v.name]))
 const titles = { rules: 'Calculation', display: 'Display', about: 'About Safar' }
+const schoolNotes = {
+  hanafi:
+    'Two added shadow lengths is the starting choice here. One length is another Hanafi opinion. Isha may follow white or red twilight.',
+  maliki:
+    'One added shadow length starts Asr. The selected markers are brightening for the end of preferred Fajr, yellowing for Asr and a third of the night for Isha.',
+  shafii:
+    'One added shadow length starts Asr. The second length marks its preferred end. Red twilight and the first third of the night are common Isha markers.',
+  hanbali:
+    'One added shadow length starts Asr. Two lengths or yellowing are reference ends. In a built-up area white twilight is also used as a precaution.',
+}
 export type SettingsTab = keyof typeof titles
 const source = 'https://github.com/nabil-2/safar'
 function Group({
@@ -91,16 +101,11 @@ export function Settings({
       help={help}
     />
   )
-  const original = useMemo(() => schedule(prefs.place, Date.now(), prefs.rules), [prefs])
-  const preview = useMemo(() => schedule(prefs.place, Date.now(), r), [r, prefs.place])
   const z = values.place.zone
-  const invalid = mainKeys.some(
-    (k, i) =>
-      i > 0 &&
-      preview[k].time != null &&
-      preview[mainKeys[i - 1]].time != null &&
-      preview[k].time! < preview[mainKeys[i - 1]].time!,
-  )
+  const noon = useMemo(() => candidates(localDate(Date.now(), z), '12:00', z)[0] ?? Date.now(), [z])
+  const original = useMemo(() => schedule(prefs.place, noon, prefs.rules), [prefs, noon])
+  const preview = useMemo(() => schedule(prefs.place, noon, r), [r, prefs.place, noon])
+  const invalid = mainKeys.some((k) => preview[k].conflict)
   return (
     <Modal
       title="Settings"
@@ -144,7 +149,7 @@ export function Settings({
             </div>
             {invalid && (
               <p className="warning">
-                These choices change the order of today’s times. Check angles and offsets.
+                Today’s times overlap. Check the twilight rule, angles and offsets.
               </p>
             )}
           </section>
@@ -175,8 +180,7 @@ export function Settings({
               />
             </div>
             <p className="hint">
-              A school sets the Asr default and preferred boundaries. Adjust twilight separately,
-              including the white twilight option in the Hanafi school.
+              {schoolNotes[r.school]} Adjust twilight and high latitudes separately.
             </p>
             <Select
               label="Beginning of Isha"
@@ -193,6 +197,14 @@ export function Settings({
                   checked={r.ramadan}
                   onChange={(ramadan) => change({ ramadan })}
                 />
+                {r.high !== 'none' && (
+                  <Switch
+                    title="Use twilight if Isha would reach dawn"
+                    hint="On very short nights use red twilight and the selected high-latitude rule when the fixed interval reaches the next dawn."
+                    checked={r.protectInterval}
+                    onChange={(protectInterval) => change({ protectInterval })}
+                  />
+                )}
               </>
             )}
             <Select
@@ -205,6 +217,27 @@ export function Settings({
           </div>
           <div className="groups">
             <Group name="High latitudes and polar regions" icon={Snowflake}>
+              <p className="hint">
+                Chapter 6 describes a Hanafi approach based on the opposite season and a Shafi‘i
+                approach using proportions at a regular latitude. Multiple positions exist within
+                each school. Choose according to the guidance you follow.
+              </p>
+              {r.extraFajr &&
+                r.corrections === 'thesis' &&
+                r.high !== 'none' &&
+                r.high !== 'midnight' && (
+                  <Select
+                    label="When dawn twilight persists"
+                    choices={{
+                      auto: 'Follow the selected rule',
+                      midnight: 'Use solar midnight for Imsak',
+                      estimate: 'Estimate dawn like Isha',
+                    }}
+                    value={r.dawnPolicy}
+                    onChange={(dawnPolicy) => change({ dawnPolicy })}
+                    help="Automatic uses lower meridian passage with the research and first-third rules. Other methods estimate missing dawn by the chosen method."
+                  />
+                )}
               <Select
                 label="No sunrise or sunset"
                 choices={{
@@ -386,6 +419,12 @@ export function Settings({
               <p className="hint">
                 Values include the preset’s margins. Negative values bring an event earlier.
               </p>
+              <Switch
+                title="Skip offsets that would reverse times"
+                hint="When a period is very short, keep the unshifted time if the offset would reach the next or previous boundary."
+                checked={r.guardOffsets}
+                onChange={(guardOffsets) => change({ guardOffsets })}
+              />
             </Group>
           </div>
           <a

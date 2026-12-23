@@ -74,6 +74,8 @@ export interface Crossing {
   display: number
   point: TrackPoint
   basis: Basis
+  skippedOffset?: boolean
+  conflict?: boolean
   direction: 'forward' | 'reverse' | 'rule-change'
   leg: number
   zone: string

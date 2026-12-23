@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { HOUR, MIN } from '../src/astro/math'
 import { convention, mainKeys } from '../src/astro/rules'
-import { schedule } from '../src/astro/schedule'
+import { displayTime, schedule } from '../src/astro/schedule'
 import { crossingTimes } from '../src/travel/events'
 import {
   along,
@@ -116,4 +116,22 @@ test('Airport clock dates and date line wrapping do not generate false crossings
     crossingTimes([crossing], rules).filter((v) => v.key === 'maghrib' || v.key === 'fajr').length,
     0,
   )
+})
+
+test('The Fajr minute on a stopover respects the Imsak cap in the daily calendar', () => {
+  const start = Date.parse('2026-05-03T00:00:00Z')
+  const site = { ...frankfurt, name: 'Berlin', lat: 52.52, lon: 13.405, ground: 34 }
+  const p = { ...site, t: start, altitude: 36, horizon: 0 }
+  const wait = checked({
+    from: site,
+    to: site,
+    mode: 'layover',
+    source: 'wait',
+    points: [p, { ...p, t: start + 6 * HOUR }],
+  })
+  const daily = schedule(p, start + 12 * HOUR, rules)
+  const dawn = crossingTimes([wait], rules).find((e) => e.key === 'fajr')!
+  assert.ok(Math.abs(dawn.t - daily.fajr.time!) < 50)
+  assert.equal(dawn.display, displayTime(daily, 'fajr', rules))
+  assert.equal(dawn.display, displayTime(daily, 'imsak', rules)! + rules.maxFajrDelay * MIN)
 })

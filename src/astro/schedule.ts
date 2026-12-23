@@ -9,8 +9,9 @@ import {
   type Bounds,
   type Basis,
 } from './daylight'
-import { rounded, type Rules, type EventKey } from './rules'
+import { mainKeys, rounded, type Rules, type EventKey } from './rules'
 import { sun } from './sun'
+import { seasonalMinutes } from './season'
 
 export { isEstimate, type Times, type Moment, type Bounds, type Basis } from './daylight'
 type Twilight = 'red' | 'white' | 'imsak' | 'fajr'
@@ -218,6 +219,19 @@ function resolveNight(prev: Times, next: Times, site: Observer, r: Rules, box?: 
     const am = dawnSide(key)
     const d = am ? next : prev
     const current = d[key].time
+    if (r.high === 'moonsighting') {
+      const curve = seasonalMinutes(d.transit.time!, site.lat, site.lon, am) * MIN
+      const limit = Math.min(curve, Math.abs(site.lat) >= 55 ? dark / 7 : dark / 2)
+      if (
+        current == null ||
+        current <= a ||
+        current >= b ||
+        (am ? b - current : current - a) > limit
+      ) {
+        d[key] = at(am ? b - limit : a + limit, 'moonsighting')
+      }
+      return
+    }
     const fraction =
       r.high === 'seventh' ? 1 / 7 : r.high === 'half' ? 0.5 : r.high === 'angle' ? angle / 60 : 0
     if (
@@ -260,6 +274,89 @@ function resolveNight(prev: Times, next: Times, site: Observer, r: Rules, box?: 
       prev[key] = between(prev.sunset, r.extraFajr ? next.imsak : next.fajr, 1 / 3, 'fraction')
     }
   }
+  // For a depression-based Maghrib, sunset can survive when the deeper
+  // angle vanishes. Constrain the estimate to the actual evening interval.
+  if (r.maghribAngle > 0) {
+    const m = prev.maghrib.time
+    const limit = (r.maghribAngle / 60) * dark
+    const bound =
+      [prev.red.time, prev.white.time, next.fajr.time, b].find(
+        (v) => v != null && v > a && v < b,
+      ) ?? b
+    const absent = m == null || m <= a || m >= bound
+    const share = r.high === 'angle' && r.portion === 'limit'
+    if (absent || (share && m - a > limit)) {
+      const relative = r.maghribAngle / Math.max(r.maghribAngle + 1, r.redAngle)
+      const guess = share && a + limit < bound ? a + limit : lerp(a, bound, relative)
+      prev.maghrib = at(guess, prev.sunset.basis === 'polar' ? 'polar' : 'fraction')
+    }
+  }
+}
+
+function selectIsha(day: Times, next: Times, site: Observer, r: Rules) {
+  const white =
+    r.twilight === 'white' ||
+    (r.twilight === 'seasonal' && site.lat * sun(day.transit.time!).dec < 0)
+  if (r.twilight === 'interval') {
+    const delta = r.fixedIsha + (r.ramadan ? 30 : 0)
+    day.isha =
+      day.sunset.time == null
+        ? missing()
+        : at(day.sunset.time + delta * MIN, day.sunset.basis === 'polar' ? 'polar' : 'interval')
+    // Keep a fixed Isha whenever it fits. If the selected safeguard is on,
+    // a short night may instead require the configured twilight estimate.
+    const nextDawn = r.extraFajr ? next.imsak.time : next.fajr.time
+    if (
+      r.protectInterval &&
+      r.high !== 'none' &&
+      day.isha.time != null &&
+      nextDawn != null &&
+      day.isha.time + r.offsets.isha * MIN >= nextDawn &&
+      day.red.time != null &&
+      day.red.time < nextDawn
+    ) {
+      day.isha = { ...day.red, basis: 'short-night' }
+    }
+  } else day.isha = white ? day.white : day.red
+}
+
+// At polar margins an entire period can be shorter than a preset's ordinary
+// adjustment. Compare adjacent boundaries, including both nights, without
+// moving a detection to an invented clock time. Keep the unshifted event
+// for offending offsets if requested. Never mutate a shared solar marker.
+function applyOffsets(prev: Times, day: Times, next: Times, r: Rules) {
+  const keys = ['isha', ...mainKeys, 'fajr'] as const
+  const chain = [prev.isha, ...mainKeys.map((key) => day[key]), next.fajr]
+  const offsets = keys.map((key) => r.offsets[key])
+  const skip = new Set<number>()
+  const limited = r.guardOffsets && offsets.some((v) => v !== 0)
+  for (let i = 1; i < chain.length; i++) {
+    const a = chain[i - 1].time,
+      b = chain[i].time
+    if (a == null || b == null || !limited || b <= a) continue
+    // Treat offsets aimed away from the interval as zero. They could
+    // themselves be dropped in the neighbouring interval.
+    const forward = Math.max(0, offsets[i - 1])
+    const back = Math.max(0, -offsets[i])
+    if ((forward + back) * MIN >= b - a) {
+      if (forward) skip.add(i - 1)
+      if (back) skip.add(i)
+    }
+  }
+  const adjusted = chain.map((m, i) =>
+    skip.has(i) ? { ...m, skippedOffset: true } : shift(m, offsets[i]),
+  )
+  mainKeys.forEach((key, i) => {
+    day[key] = adjusted[i + 1]
+  })
+  for (let i = 1; i < adjusted.length; i++) {
+    const a = adjusted[i - 1].time,
+      b = adjusted[i].time
+    if (a == null || b == null) continue
+    if (rounded(a, keys[i - 1], r.rounding) >= rounded(b, keys[i], r.rounding)) {
+      adjusted[i - 1].conflict = adjusted[i].conflict = true
+    }
+  }
 }
 
 export function schedule(site: Observer, near: number, r: Rules, box?: Bounds): Times {
@@ -287,18 +384,9 @@ export function schedule(site: Observer, near: number, r: Rules, box?: Bounds): 
   day.half = between(day.sunset, end, 0.5)
   day.lastThird = between(day.sunset, end, 2 / 3)
   day.asr = r.shadow === 2 ? day.asr2 : day.asr1
-  const white =
-    r.twilight === 'white' || (r.twilight === 'seasonal' && site.lat * sun(noon).dec < 0)
-  if (r.twilight === 'interval') {
-    const delta = r.fixedIsha + (r.ramadan ? 30 : 0)
-    day.isha =
-      day.sunset.time == null
-        ? missing()
-        : at(day.sunset.time + delta * MIN, day.sunset.basis === 'polar' ? 'polar' : 'interval')
-  } else day.isha = white ? day.white : day.red
-  for (const key of Object.keys(r.offsets) as (keyof Rules['offsets'])[]) {
-    day[key] = shift(day[key], r.offsets[key])
-  }
+  selectIsha(day, next, site, r)
+  selectIsha(prev, day, site, r)
+  applyOffsets(prev, day, next, r)
   return day
 }
 
@@ -319,7 +407,8 @@ export function displayTime(times: Times, key: EventKey, r: Rules): number | nul
   ) {
     t = Math.min(
       t,
-      rounded(times.imsak.time, 'imsak', r.rounding) + (r.maxFajrDelay + r.offsets.fajr) * MIN,
+      rounded(times.imsak.time, 'imsak', r.rounding) +
+        (r.maxFajrDelay + (m.skippedOffset ? 0 : r.offsets.fajr)) * MIN,
     )
   }
   return t

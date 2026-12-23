@@ -37,6 +37,8 @@ export const basisLabel: Record<Basis, string> = {
   duration: 'Reference time interval',
   nearest: 'Nearest regular date',
   fraction: 'Fraction of the night',
+  moonsighting: 'Moonsighting seasonal limit',
+  'short-night': 'Short night · twilight replaces the fixed interval',
   polar: 'Polar estimate',
   unavailable: 'No crossing',
   cutoff: 'Five-minute twilight safeguard',

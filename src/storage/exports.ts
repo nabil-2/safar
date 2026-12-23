@@ -35,6 +35,8 @@ export function eventCSV(j: Journey) {
       'basis',
       'direction',
       'interpolated',
+      'skipped_offset',
+      'overlap',
     ],
     ...j.events.map((e) => [
       names[e.key],
@@ -56,6 +58,8 @@ export function eventCSV(j: Journey) {
       e.basis,
       e.direction,
       e.point.gap ? 1 : 0,
+      e.skippedOffset ? 1 : 0,
+      e.conflict ? 1 : 0,
     ]),
   ])
 }

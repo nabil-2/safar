@@ -106,6 +106,9 @@ export function validateRules(input: Rules): Rules {
     keys.some((k) => !Number.isFinite(r[k])) ||
     !['proportional', 'nearest', 'reference', 'none'].includes(r.polar) ||
     !['missing', 'limit'].includes(r.portion) ||
+    !['auto', 'midnight', 'estimate'].includes(r.dawnPolicy) ||
+    typeof r.protectInterval !== 'boolean' ||
+    typeof r.guardOffsets !== 'boolean' ||
     !['dawn', 'fajr', 'sunrise'].includes(r.nightEnd) ||
     !['double', 'yellowing', 'sunset'].includes(r.asrEnd) ||
     !['isfar', 'sunrise'].includes(r.fajrEnd) ||
