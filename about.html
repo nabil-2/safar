@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en" data-theme="day">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Explore Safar, an offline prayer calculator for flights, rail, road trips and everyday life. See how elevation affects sunset."
+    />
+    <meta name="theme-color" content="#f6f7f4" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta property="og:title" content="Safar · Prayer times for your journey" />
+    <meta property="og:image" content="https://nabil-2.github.io/safar/art/viaduct.webp" />
+    <link rel="icon" href="./safar.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./app.webmanifest" />
+    <title>Meet Safar · Prayer times for your journey</title>
+    <script type="module" crossorigin src="./assets/about-BADdF7Yy.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/base-DJpOtNz-.js">
+    <link rel="stylesheet" crossorigin href="./assets/base-C8zMBhZY.css">
+    <link rel="stylesheet" crossorigin href="./assets/about-BQewfPF7.css">
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap intro-bar">
+        <a class="brand" href="./" aria-label="Safar home"
+          ><img src="./safar.svg" width="38" height="38" alt="" />Safar</a
+        >
+        <nav>
+          <a href="#height">Try the calculator</a><a href="#offline">Offline access</a
+          ><a href="https://github.com/nabil-2/safar">GitHub</a>
+        </nav>
+        <a href="./" class="primary">Open Safar <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+    <main class="wrap intro">
+      <section class="intro-hero">
+        <div>
+          <h1>Prayer times that<br />travel with you.</h1>
+          <p>
+            Find the next prayer from your seat on a train or high above the clouds. Plan a route,
+            save your times and take them offline.
+          </p>
+          <a class="primary" href="./#plan">Plan a trip <span aria-hidden="true">→</span></a>
+        </div>
+      </section>
+
+      <section class="features">
+        <div>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <circle cx="7" cy="23" r="4" />
+            <circle cx="24" cy="8" r="4" />
+            <path d="M11 23h10a4 4 0 0 0 0-8H10a3.5 3.5 0 1 1 0-7h10" />
+          </svg>
+          <h2>One itinerary</h2>
+          <p>
+            Search by flight number and date, pick a road or rail route, or import a track. Connect
+            legs and include layovers.
+          </p>
+        </div>
+        <div>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path
+              d="M2 23h28M6 27h20M9 19a7 7 0 1 1 14 0M16 3v4m-12 3 3 3m21-3-3 3M5 19H2m28 0h-3"
+            />
+          </svg>
+          <h2>Your calculation</h2>
+          <p>
+            Choose your school, twilight angles, Asr shadow and high-latitude rules. See when the
+            Sun reaches each boundary along your route.
+          </p>
+        </div>
+        <div>
+          <svg viewBox="0 0 32 32" aria-hidden="true">
+            <path d="M16 3v16m-6-6 6 6 6-6M5 19v5c0 2 1 3 3 3h16c2 0 3-1 3-3v-5" />
+          </svg>
+          <h2>Yours to keep</h2>
+          <p>
+            Save the map and timeline in your browser. Download an interactive travel file, a
+            calendar or a spreadsheet. No account needed.
+          </p>
+        </div>
+      </section>
+      <section class="demo" id="height">
+        <div class="demo-text">
+          <div class="overline">Try it here</div>
+          <h2>How much later is sunset at cruising altitude?</h2>
+          <p>
+            The higher you are above the surrounding horizon, the farther you can see. Move the
+            slider to see how this changes the time of Maghrib.
+          </p>
+          <p>
+            This example uses a sea-level horizon near Istanbul at 41.01° N, 28.98° E on 20 March
+            2027. Safar calculates each time here on your device.
+          </p>
+          <a href="./#today">Calculate for your location <span aria-hidden="true">→</span></a>
+        </div>
+        <div class="demo-card panel">
+          <div class="sunset">
+            <span>Maghrib in Istanbul</span>
+            <output id="time" for="level">—</output>
+            <div id="change" aria-live="polite"></div>
+          </div>
+          <div class="height-range">
+            <div class="split">
+              <label for="level">Height above the sea</label><b id="metres">11,000 m</b>
+            </div>
+            <input id="level" type="range" min="0" max="12500" step="50" value="11000" />
+            <div class="split"><small>Sea level</small><small>12,500 m</small></div>
+          </div>
+        </div>
+      </section>
+      <section class="intro-grid">
+        <div id="offline">
+          <div class="overline">Before you leave</div>
+          <h2>Pack your prayer times</h2>
+          <ol>
+            <li>
+              Open Safar online. Wait for Offline ready and add the app to your home screen if you
+              like.
+            </li>
+            <li>
+              Set your route and check local times against your ticket. Flight forecasts use earlier
+              tracks, and gaps are marked.
+            </li>
+            <li>
+              Choose See prayer times, then Save offline. Reopen your trip in the same browser or
+              download a separate travel file.
+            </li>
+          </ol>
+          <a class="primary" href="./#plan"
+            >Open the trip planner <span aria-hidden="true">→</span></a
+          >
+        </div>
+        <div>
+          <div class="overline">Under the hood</div>
+          <h2>From the Sun to your screen</h2>
+          <p>
+            Safar’s default calculation follows Harun Acaroğlu’s doctoral research on the four Sunni
+            schools. It uses solar coordinates, the height of your viewpoint and the surrounding
+            horizon. No prayer-time service is involved.
+          </p>
+          <p>
+            Your trips stay on your device. Optional online services receive the stops, flight
+            searches or map areas you request. Flight coverage varies and forecasts can change.
+            Check local guidance for religious decisions.
+          </p>
+          <div class="intro-links">
+            <a href="https://github.com/nabil-2/safar/blob/main/docs/calculations.md"
+              >Calculation notes ↗</a
+            ><a href="https://github.com/nabil-2/safar/blob/main/docs/data.md">Data sources ↗</a>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap site-footer">
+      <span>Safar · Calculated on your device</span
+      ><a href="https://github.com/nabil-2/safar">GitHub</a><a href="./">Open Safar</a>
+    </footer>
+  </body>
+</html>
