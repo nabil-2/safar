@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
-import { Layers, Maximize, Navigation } from 'lucide-react'
+import { Layers, Maximize, Navigation, X } from 'lucide-react'
 import { clamp, wrap, type Coordinate } from '../astro/math'
 import { names } from '../astro/rules'
+import { clock, dateLabel } from '../geo/time'
 import { cityLabels, OfflineMap } from './MapLayers'
 import { shortName } from '../travel/path'
 import type { Leg, Crossing, Place, TrackPoint } from '../travel/types'
@@ -21,6 +22,73 @@ function label(name: string) {
 }
 const atLon = (p: Coordinate, lon: number) =>
   L.latLng(clamp(p.lat, -85.05, 85.05), lon + wrap(p.lon - lon))
+
+interface MapStop {
+  pt: L.LatLng
+  name: string
+  code?: string
+  air?: boolean
+  t?: number
+}
+interface StopList {
+  items: MapStop[]
+  target?: HTMLElement
+  right: boolean
+}
+
+/** Repeated crossings, connections and stops can lie a few pixels apart
+ * on a world map. Give them one usable target and a chronological menu. */
+function renderStops(
+  map: L.Map,
+  layer: L.LayerGroup,
+  stops: MapStop[],
+  show: (list: StopList | undefined) => void,
+  seek?: (t: number) => void,
+) {
+  layer.clearLayers()
+  const groups: { center: L.Point; stops: MapStop[] }[] = []
+  for (const item of stops) {
+    const center = map.latLngToLayerPoint(item.pt)
+    const near = groups.find(
+      (g) =>
+        Math.abs(center.x - g.center.x) < (item.air || g.stops[0].air ? 38 : 27) &&
+        Math.abs(center.y - g.center.y) < 27,
+    )
+    if (near) near.stops.push(item)
+    else groups.push({ center, stops: [item] })
+  }
+  for (const group of groups) {
+    const first = group.stops[0]
+    const many = group.stops.length > 1
+    const caption = many ? first.name + ' and ' + (group.stops.length - 1) + ' more' : first.name
+    const className = first.code ? 'route-pin' + (first.air ? ' air' : '') : 'event-pin'
+    const count = many ? String(group.stops.length) : ''
+    const target = L.marker(first.pt, {
+      icon: icon(first.code || count, className + (many ? ' grouped' : '')),
+      title: caption,
+      keyboard: !!seek || many,
+      zIndexOffset: first.code ? 300 : 0,
+    })
+      .bindTooltip(label(caption), { direction: 'top', offset: [0, -12] })
+      .addTo(layer)
+    if (!many) {
+      if (seek && first.t != null)
+        target.on('click', () => {
+          show(undefined)
+          seek(first.t!)
+        })
+      continue
+    }
+    target.on('click', () => {
+      target.closeTooltip()
+      show({
+        items: [...group.stops].sort((a, b) => (a.t ?? 0) - (b.t ?? 0)),
+        target: target.getElement(),
+        right: map.latLngToContainerPoint(first.pt).x < map.getSize().x / 2,
+      })
+    })
+  }
+}
 
 /** Find the closest point on a polyline in projected coordinates. */
 function seek(map: L.Map, path: L.LatLng[], points: TrackPoint[], click: L.LatLng) {
@@ -77,6 +145,15 @@ export default function RouteMap({
   const callbacks = useRef({ onSeek, onPin })
   callbacks.current = { onSeek, onPin }
   const [detail, setDetail] = useState(streetDefault)
+  const [list, setList] = useState<StopList>()
+  const panel = useRef<HTMLDivElement>(null)
+  function closeList() {
+    setList(undefined)
+    list?.target?.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (list) panel.current?.querySelector('button')?.focus({ preventScroll: true })
+  }, [list])
   const online = useOnline()
   const streets = detail && online
   const lines = useRef<{ leg: Leg; pts: L.LatLng[] }[]>([])
@@ -94,6 +171,7 @@ export default function RouteMap({
     handle.current = map
     const land = new OfflineMap({ maxNativeZoom: 10, maxZoom: 18, keepBuffer: 1 }).addTo(map)
     L.control.zoom({ position: 'bottomright' }).addTo(map)
+    map.on('click movestart', () => setList(undefined))
     map.on('click', (e) =>
       callbacks.current.onPin?.({ lat: e.latlng.lat, lon: wrap(e.latlng.lng) }),
     )
@@ -137,21 +215,16 @@ export default function RouteMap({
   useEffect(() => {
     const map = handle.current!,
       overlay = L.layerGroup().addTo(map)
+    setList(undefined)
     const bounds = L.latLngBounds([])
     let lon = legs[0]?.from.lon ?? pins[0]?.lon ?? center?.lon ?? 0
     lines.current = []
-    const marker = (p: Place, v: L.LatLng, i: number) => {
+    const stopLayer = L.layerGroup().addTo(overlay)
+    const stops: MapStop[] = []
+    const marker = (p: Place, v: L.LatLng, i: number, t?: number) => {
       const name = p.code || (i < 26 ? String.fromCharCode(i + 65) : String(i + 1))
-      const marker = L.marker(v, {
-        icon: icon(name, 'route-pin' + (p.code ? ' air' : '')),
-        title: p.name,
-        keyboard: true,
-        zIndexOffset: 300,
-      })
-        .bindTooltip(label(shortName(p)), { direction: 'top', offset: [0, -12] })
-        .addTo(overlay)
+      stops.push({ pt: v, name: shortName(p), code: name, air: !!p.code, t })
       bounds.extend(v)
-      return marker
     }
     let legNo = 0
     for (const leg of legs) {
@@ -189,16 +262,14 @@ export default function RouteMap({
       }
       if (callbacks.current.onSeek) {
         L.polyline(pts, { weight: 24, opacity: 0.001, bubblingMouseEvents: false })
-          .on('click', (e) => callbacks.current.onSeek?.(seek(map, pts, leg.points, e.latlng)))
+          .on('click', (e) => {
+            setList(undefined)
+            callbacks.current.onSeek?.(seek(map, pts, leg.points, e.latlng))
+          })
           .addTo(overlay)
       }
-      if (!legNo)
-        marker(leg.from, pts[0], legNo).on('click', () =>
-          callbacks.current.onSeek?.(leg.points[0].t),
-        )
-      marker(leg.to, pts.at(-1)!, ++legNo).on('click', () =>
-        callbacks.current.onSeek?.(leg.points.at(-1)!.t),
-      )
+      if (!legNo) marker(leg.from, pts[0], legNo, leg.points[0].t)
+      marker(leg.to, pts.at(-1)!, ++legNo, leg.points.at(-1)!.t)
     }
     pins.forEach((p, i) => {
       const v = atLon(p, lon)
@@ -210,10 +281,7 @@ export default function RouteMap({
       if (!row) continue
       const k = row.leg.points.findIndex((p) => p.t >= e.t)
       const pt = atLon(e.point, (row.pts[k] ?? row.pts.at(-1)!).lng)
-      L.marker(pt, { icon: icon('', 'event-pin'), title: names[e.key], keyboard: true })
-        .bindTooltip(label(names[e.key]), { direction: 'top', offset: [0, -5] })
-        .on('click', () => callbacks.current.onSeek?.(e.t))
-        .addTo(overlay)
+      stops.push({ pt, name: names[e.key], t: e.t })
     }
     focus.current = () => {
       if (
@@ -233,7 +301,18 @@ export default function RouteMap({
       else map.setView([30, 15], 2, { animate: false })
     }
     focus.current()
+    const draw = () =>
+      renderStops(
+        map,
+        stopLayer,
+        stops,
+        setList,
+        callbacks.current.onSeek ? (t) => callbacks.current.onSeek?.(t) : undefined,
+      )
+    draw()
+    map.on('zoomend', draw)
     return () => {
+      map.off('zoomend', draw)
       overlay.remove()
     }
   }, [legs, pins, initialZoom, events, center])
@@ -255,6 +334,7 @@ export default function RouteMap({
       cursor.current = L.marker(ll, {
         icon: icon('', className),
         interactive: false,
+        keyboard: false,
         zIndexOffset: 1000,
       }).addTo(map)
     else {
@@ -265,13 +345,65 @@ export default function RouteMap({
   }, [current, legs])
 
   return (
-    <div className={'map-shell ' + className}>
+    <div className={'map-shell ' + className + (list ? ' listing' : '')}>
       <div
         className={'leaflet-host' + (onPin ? ' selectable' : '')}
         ref={node}
         role="region"
         aria-label="Interactive route map"
       />
+      {list && (
+        <div
+          ref={panel}
+          className={'map-stops' + (list.right ? ' right' : '')}
+          role="group"
+          aria-label="Points on the route"
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.stopPropagation()
+              closeList()
+            }
+          }}
+        >
+          <div className="map-stop-list">
+            {list.items.map((stop, i) => {
+              const t = stop.t
+              const info = (
+                <>
+                  <span>{stop.name}</span>
+                  {t != null && (
+                    <small>
+                      {dateLabel(t, 'UTC')} · {clock(t, 'UTC')} UTC
+                    </small>
+                  )}
+                </>
+              )
+              return onSeek && t != null ? (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    closeList()
+                    onSeek(t)
+                  }}
+                >
+                  {info}
+                </button>
+              ) : (
+                <div key={i}>{info}</div>
+              )
+            })}
+          </div>
+          <button
+            type="button"
+            className="tiny"
+            aria-label="Close route points"
+            onClick={closeList}
+          >
+            <X size={17} />
+          </button>
+        </div>
+      )}
       <div className="map-actions">
         <button
           type="button"

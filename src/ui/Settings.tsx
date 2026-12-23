@@ -490,7 +490,9 @@ export function Settings({
             OpenStreetMap contributors supply street and routing data. OSRM and BRouter receive
             selected stops, Photon receives address searches, and Mapzen terrain on AWS receives
             requested tile coordinates. The online archive at adsb.aero receives flight searches.
-            Flights are based on adsb.lol observations under the Open Database License.
+            Tracks and historical flight times are based on adsb.lol and MrAirspace observations
+            under the Open Database License. Virtual Radar Server provides additional route
+            suggestions.
           </p>
           <p>
             <a href={source + '/blob/main/docs/data.md'} target="_blank" rel="noreferrer">

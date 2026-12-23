@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock3,
   Locate,
+  LocateFixed,
   Mountain,
   Play,
   RotateCcw,
@@ -19,6 +20,8 @@ import { solarPosition } from '../astro/sun'
 import { coordinateText } from '../geo/geometry'
 import { clock, dateLabel, duration, localDate, zoneLabel } from '../geo/time'
 import { firstTime, lastTime, where } from '../travel/path'
+import { nearestOnTrip, travelCourse } from '../travel/course'
+import { getPosition } from './Location'
 import {
   eventZone,
   atZone,
@@ -30,7 +33,16 @@ import {
 } from '../travel/presentation'
 import type { Journey, TrackPoint } from '../travel/types'
 import type { Prefs } from '../storage/local'
-import { basisLabel, markHeight, modeIcons, Notice, PrayerIcon } from './common'
+import {
+  basisLabel,
+  markHeight,
+  modeIcons,
+  Notice,
+  PrayerIcon,
+  Wait,
+  errorText,
+  km,
+} from './common'
 import { CompassCard, DayList } from './Today'
 import { displayName } from './Leg'
 
@@ -338,13 +350,49 @@ export function Position({
   prefs,
   at,
   point,
+  seek,
 }: {
   journey: Journey
   prefs: Prefs
   at: number
   point: TrackPoint
+  seek: (t: number) => void
 }) {
   const [full, setFull] = useState(false)
+  const [locating, setLocating] = useState(false)
+  const [position, setPosition] = useState<{ at: number; description: string }>()
+  const [issue, setIssue] = useState('')
+  async function locate() {
+    setLocating(true)
+    setIssue('')
+    setPosition(undefined)
+    try {
+      const { coords } = await getPosition()
+      const nearby = nearestOnTrip(
+        journey.legs,
+        { lat: coords.latitude, lon: coords.longitude },
+        Date.now(),
+      )
+      const diff = nearby.km < 1 ? Math.round(1000 * nearby.km) + ' m' : km(nearby.km)
+      const accuracy = Number.isFinite(coords.accuracy)
+        ? ' Reported accuracy ±' + Math.round(coords.accuracy) + ' m.'
+        : ''
+      setPosition({
+        at: nearby.point.t,
+        description:
+          'Nearest planned point · ' +
+          diff +
+          ' from your location.' +
+          accuracy +
+          ' Times and altitude still follow your saved route.',
+      })
+      seek(nearby.point.t)
+    } catch (e) {
+      setIssue(errorText(e))
+    } finally {
+      setLocating(false)
+    }
+  }
   const { leg } = where(journey.legs, at)
   const zone = atZone(point, leg)
   const date = localDate(at, zone)
@@ -369,6 +417,23 @@ export function Position({
         <p className="hint">
           {zone.replace(/_/g, ' ')} · {zoneLabel(at, zone)}
         </p>
+        <button
+          type="button"
+          className="text-btn find-route-point"
+          onClick={() => void locate()}
+          disabled={locating}
+          title="Use device location once. The position stays on this device."
+        >
+          {locating ? (
+            <Wait>Finding your position</Wait>
+          ) : (
+            <>
+              <LocateFixed size={15} /> Find nearest point on route
+            </>
+          )}
+        </button>
+        {position && Math.abs(position.at - at) < 1 && <Notice>{position.description}</Notice>}
+        {issue && <Notice kind="bad">{issue}</Notice>}
         <div className="metrics">
           <span>Ground {markHeight(point.ground, prefs.feet)}</span>
           <span>Above ground {markHeight(point.altitude - point.ground, prefs.feet)}</span>
@@ -408,7 +473,13 @@ export function Position({
           />
         )}
       </section>
-      <CompassCard point={point} noon={times.transit.time!} zone={zone} twelve={prefs.twelve} />
+      <CompassCard
+        point={point}
+        noon={times.transit.time!}
+        zone={zone}
+        twelve={prefs.twelve}
+        course={travelCourse(leg, at)}
+      />
     </>
   )
 }

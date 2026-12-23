@@ -32,11 +32,46 @@ export interface History {
   gapMS: number
   dropped: number
   belowTerrain?: number
+  bridges?: [number, number][]
 }
 
 export function median(values: number[]) {
   const sorted = [...values].sort((a, b) => a - b)
   return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2
+}
+/** Airline coordination seasons begin on the last Sundays of March
+ * and October. January belongs to the winter which began the year before. */
+export function scheduleSeason(date: string) {
+  const y = Number(date.slice(0, 4))
+  const boundary = (month: number) => {
+    const last = new Date(Date.UTC(y, month, 31))
+    last.setUTCDate(31 - last.getUTCDay())
+    return last.toISOString().slice(0, 10)
+  }
+  if (date < boundary(2)) return y - 1 + 'W'
+  return y + (date < boundary(9) ? 'S' : 'W')
+}
+
+/** When possible use flights flown within the same schedule. If the trip
+ * is in a later season, use the most recent matching season with enough
+ * comparable examples. Preserve the full pool for sparse services. */
+function seasonalPaths(matches: History[], date: string) {
+  if (matches.length < 4) return matches
+  const season = scheduleSeason(date).slice(-1)
+  const groups = new Map<string, History[]>()
+  for (const record of matches) {
+    const key = scheduleSeason(record.date)
+    if (!key.endsWith(season)) continue
+    const entries = groups.get(key) ?? []
+    entries.push(record)
+    groups.set(key, entries)
+  }
+  const options = [...groups.keys()].sort().reverse()
+  for (const key of options) {
+    const group = groups.get(key)!
+    if (group.length >= 3) return group
+  }
+  return matches
 }
 const mad = (xs: number[], m: number) => median(xs.map((x) => Math.abs(x - m)))
 const feasible = (a: Observation, b: Observation) => {
@@ -134,6 +169,7 @@ export function cleanTrack(input: ObservationSet): History | null {
   let gapMS = 0,
     gaps = 0
   const points: TrackPoint[] = []
+  const bridges: [number, number][] = []
   let belowTerrain = 0
   function append(p: Observation, altitude: number) {
     // Prefer surveyed airport elevations to a coarse DEM at the runway.
@@ -167,6 +203,8 @@ export function cleanTrack(input: ObservationSet): History | null {
         gapMS += dt
         if (!prev.gap || i === 1) gaps++
         const intervals = Math.ceil(dt / (3 * MIN))
+        if (dt >= 12 * MIN && intervals > 1)
+          bridges.push([points.length - 1, points.length - 1 + intervals])
         for (let j = 1; j < intervals; j++) {
           const f = j / intervals
           const position = interpolate(prev, p, f)
@@ -193,7 +231,82 @@ export function cleanTrack(input: ObservationSet): History | null {
     gapMS,
     dropped,
     belowTerrain,
+    bridges,
   }
+}
+
+/** Reconstruct only the *interior* of long reception gaps. The two measured
+ * boundary positions and altitudes are constraints. Clock-normalised profiles
+ * must themselves be observed across the gap and close at both ends. */
+export function bridgeHeights(track: History, peers: History[]) {
+  const points = track.points.slice()
+  const peak = Math.max(...points.map((p) => p.altitude))
+  const donors = new Set<string>()
+  let borrowed = 0,
+    modelled = 0
+  for (const [lo, hi] of track.bridges ?? []) {
+    const a = points[lo],
+      b = points[hi]
+    const dt = b.t - a.t
+    const sample = (h: History, t: number) =>
+      along(h.points, h.start + ((t - track.start) * h.span) / track.span)
+    const neighbours = peers.filter((h) => {
+      if (
+        h === track ||
+        h.start === track.start ||
+        h.from.code !== track.from.code ||
+        h.to.code !== track.to.code ||
+        Math.abs(h.span - track.span) > Math.max(12 * MIN, track.span * 0.18)
+      )
+        return false
+      const start = sample(h, a.t),
+        end = sample(h, b.t)
+      const range = Math.max(32, Math.min(180, 0.04 * track.km))
+      if (
+        distance(start, a) > range ||
+        distance(end, b) > range ||
+        Math.abs(start.altitude - a.altitude) > 2400 ||
+        Math.abs(end.altitude - b.altitude) > 2400
+      )
+        return false
+      if (start.gap || end.gap) return false
+      return !h.points.some((p) => p.gap && p.t > start.t && p.t < end.t)
+    })
+    const climb = dt >= 18 * MIN && Math.min(a.altitude, b.altitude) < 5600 && distance(a, b) > 130
+    if (!neighbours.length && !climb) continue
+    const ceiling = peak >= 7500 ? peak : Math.min(10973, 4300 + track.km * 7)
+    const revised: TrackPoint[] = []
+    for (let i = lo + 1; i < hi; i++) {
+      const p = points[i],
+        f = (p.t - a.t) / dt
+      // Remove each donor's linear baseline, then add its departures from
+      // that line to this flight's own measured endpoint interpolation.
+      const relief = neighbours.map((h) => {
+        const base = lerp(sample(h, a.t).altitude, sample(h, b.t).altitude, f)
+        return sample(h, p.t).altitude - base
+      })
+      const z = neighbours.length
+        ? lerp(a.altitude, b.altitude, f) + median(relief)
+        : Math.max(
+            p.altitude,
+            Math.min(
+              ceiling,
+              a.altitude + (420 * (p.t - a.t)) / MIN,
+              b.altitude + (370 * (b.t - p.t)) / MIN,
+            ),
+          )
+      const altitude = Math.round(Math.max(z, p.ground))
+      revised.push({ ...p, altitude, horizon: horizon(p, altitude, p.ground) })
+    }
+    const span = [a, ...revised, b]
+    if (span.some((p, i) => p.altitude > 17000 || (i > 0 && !feasible(span[i - 1], p)))) continue
+    for (const [offset, v] of revised.entries()) points[lo + 1 + offset] = v
+    if (neighbours.length) {
+      borrowed += dt
+      for (const donor of neighbours) donors.add(donor.date)
+    } else modelled += dt
+  }
+  return { points, borrowed, modelled, donors: [...donors].sort() }
 }
 
 function representative(tracks: History[]) {
@@ -230,7 +343,7 @@ function representative(tracks: History[]) {
 
 /** Robust circular local departure time. Use the tightest observed cluster
  * around midnight instead of treating 00:01 and 23:59 as twelve hours apart. */
-export function typicalMinute(tracks: History[]) {
+export function typicalMinute(tracks: Pick<History, 'start' | 'from'>[]) {
   const xs = tracks.map((h) =>
     mod(Math.round(h.start / MIN) + offsetAt(h.start, h.from.zone), 1440),
   )
@@ -238,6 +351,20 @@ export function typicalMinute(tracks: History[]) {
   const score = (m: number) => xs.reduce((s, x) => s + Math.abs(delta(m, x)), 0)
   const middle = [...xs].sort((a, b) => score(a) - score(b))[0]
   return mod(Math.round(middle + median(xs.map((x) => delta(middle, x)))), 1440)
+}
+
+/** Descriptive spread of observed departure clocks. This is a property of
+ * the sample, not a guarantee of how close the next flight will be. */
+export function departureSpread(tracks: Pick<History, 'start' | 'from'>[], minute: number) {
+  if (tracks.length < 3) return undefined
+  return Math.round(
+    median(
+      tracks.map(({ start, from }) => {
+        const local = Math.round(start / MIN) + offsetAt(start, from.zone)
+        return Math.abs(mod(local - minute + 720, 1440) - 720)
+      }),
+    ),
+  )
 }
 
 /** Date is the local departure date. Pass the chosen airport pair explicitly.
@@ -256,7 +383,7 @@ export function flightFromHistory(
   const earlier = matching.filter((x) => x.date < date)
   // Prefer history available before the requested day. For dates before
   // coverage, later examples may be explicitly used as retrospective proxies.
-  const candidatesForDate = earlier.length ? earlier : matching
+  const candidatesForDate = seasonalPaths(earlier.length ? earlier : matching, date)
   const spans = candidatesForDate.map((h) => h.span),
     lengths = candidatesForDate.map((h) => h.km)
   const d = median(spans),
@@ -282,7 +409,8 @@ export function flightFromHistory(
       'The predicted local departure is skipped by a clock change. Set the time manually.',
     )
   const span = actual ? actual.span : Math.round(selection.typical / MIN) * MIN
-  const points = chosen.points.map((p) => ({
+  const infill = bridgeHeights(chosen, actual ? earlier : used)
+  const points = infill.points.map((p) => ({
     ...p,
     t: start + (span * (p.t - chosen.start)) / chosen.span,
   }))
@@ -294,6 +422,8 @@ export function flightFromHistory(
         : 'No track for this date. This estimate uses later observations.',
     )
     if (used.length < 3) notes.push('Few comparable flights. Timing and altitude are less certain.')
+    else if (scheduleSeason(chosen.date).slice(-1) !== scheduleSeason(date).slice(-1))
+      notes.push('The path comes from a different airline scheduling season.')
   } else
     notes.push('Times run from the first to the last airborne position. They exclude gate time.')
   if (chosen.belowTerrain)
@@ -303,6 +433,10 @@ export function flightFromHistory(
       'Dotted track sections bridge missing observations. Height and position there are estimates.',
     )
   if (chosen.gapMS / chosen.span > 0.5) notes.push('More than half this track is interpolated.')
+  if (infill.borrowed)
+    notes.push('Comparable flights help estimate missing altitude between observed positions.')
+  if (infill.modelled)
+    notes.push('A long gap near takeoff or landing uses a modelled climb and descent.')
   return checked({
     from,
     to,
@@ -328,17 +462,21 @@ export function flightFromHistory(
       maxMinutes: Math.round(Math.max(...used.map((h) => h.span)) / MIN),
       medianMinutes: Math.round(selection.typical / MIN),
       observations: used.map((h) => h.date).sort(),
+      departureSpread: departureSpread(used, minutes),
+      donorDates: infill.donors,
+      borrowedMinutes: Math.round((infill.borrowed * span) / chosen.span / MIN),
+      modelledMinutes: Math.round((infill.modelled * span) / chosen.span / MIN),
     },
   })
 }
 
 export function retimedForecast(leg: Leg): Leg {
-  if (leg.source !== 'recorded') return leg
+  if (leg.source !== 'recorded' && !leg.timing) return leg
   return {
     ...leg,
-    source: 'forecast',
+    source: leg.source === 'recorded' ? 'forecast' : leg.source,
     notes: [
-      'The recorded path has been shifted to your travel times.',
+      'The path has been adjusted to your travel times. The flight details show the original historical evidence.',
       ...(leg.notes?.slice(1) ?? []),
     ],
   }

@@ -3,7 +3,13 @@ import { destination } from './geometry'
 
 /** Static binary assets use gzip independent of the web server's encoding. */
 export async function binary(path: string): Promise<Uint8Array> {
-  const res = await fetch(path)
+  // The page can lose connectivity before its worker notices. Flag offline
+  // reads so the worker won't try to fetch a missing optional history file.
+  const localOnly = typeof navigator !== 'undefined' && navigator.onLine === false
+  const res = await fetch(
+    path,
+    localOnly ? { cache: 'only-if-cached', mode: 'same-origin' } : undefined,
+  )
   if (!res.ok) throw new Error('The offline data file could not be loaded.')
   const b = await res.arrayBuffer()
   if (new Uint8Array(b)[0] !== 31 || new Uint8Array(b)[1] !== 139) return new Uint8Array(b)

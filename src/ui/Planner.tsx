@@ -64,6 +64,7 @@ export default function Planner({
   const [review, setReview] = useState<Leg>()
   const [index, setIndex] = useState<number>()
   const [preview, setPreview] = useState<Leg>()
+  const [sequence, setSequence] = useState<Leg[]>([])
   const [pins, setPins] = useState<Place[]>([])
   const [error, setError] = useState('')
   const [reset, confirmReset] = useState(false)
@@ -93,8 +94,10 @@ export default function Planner({
         ? index == null
           ? [...legs, active]
           : legs.map((l, i) => (i === index ? active : l))
-        : legs,
-    [active, legs, index],
+        : sequence.length
+          ? [...legs, ...sequence]
+          : legs,
+    [active, legs, index, sequence],
   )
   const miles = displayed.reduce((n, l) => n + (l.km ?? 0), 0)
   const usable = !review && input && !preview
@@ -118,6 +121,7 @@ export default function Planner({
     showForm()
   }
   function resetForm(next: EntryMode = mode, open = true) {
+    setSequence([])
     setError('')
     setIndex(undefined)
     setReview(undefined)
@@ -311,7 +315,20 @@ export default function Planner({
                     </div>
                     <div key={step}>
                       {mode === 'flight' ? (
-                        <Flight {...entry} />
+                        <Flight
+                          {...entry}
+                          previewSequence={setSequence}
+                          onSequence={(next) => {
+                            try {
+                              withLayovers([...legs, ...next])
+                              setLegs([...legs, ...next])
+                              resetForm('flight', false)
+                              window.scrollTo({ top: 0 })
+                            } catch (e) {
+                              setError(errorText(e))
+                            }
+                          }}
+                        />
                       ) : mode === 'track' ? (
                         <ImportTrack {...entry} />
                       ) : (

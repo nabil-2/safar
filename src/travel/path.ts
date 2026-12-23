@@ -128,6 +128,14 @@ export function retime(leg: Leg, start: number, end: number): Leg {
   return checked({
     ...leg,
     points,
+    evidence: leg.evidence
+      ? {
+          ...leg.evidence,
+          gapMinutes: Math.round(leg.evidence.gapMinutes * scale),
+          borrowedMinutes: Math.round((leg.evidence.borrowedMinutes ?? 0) * scale),
+          modelledMinutes: Math.round((leg.evidence.modelledMinutes ?? 0) * scale),
+        }
+      : undefined,
     directions: leg.directions?.map((d) => ({ ...d, t: toTime(d.t) })),
   })
 }

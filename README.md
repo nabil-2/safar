@@ -8,14 +8,17 @@ Safar calculates Islamic prayer times for a place or a moving traveller. The Sun
 
 ## Plan a journey
 
-1. Open **Trip planner**. Search by flight number and local departure date, or choose airports. For example, try SQ25 from JFK to Frankfurt, then add SQ25 from Frankfurt to Singapore on the following local day.
+1. Open **Trip planner**. Choose **Flight number**, **Airports** or **Multi-city**. For a connecting trip, choose Multi-city and **Try SQ25 via FRA**. The second sector departs Frankfurt on the next local day.
 2. Check the route, altitude, evidence and both airport clocks. Choose **Add another leg** to connect more flights, trains, buses or road segments. The planner includes time spent between legs.
-3. Choose **See prayer times**. Select a crossing to see where it occurs. Drag the altitude chart or tap the path to inspect the full local day and Qibla at any position. On phones, use **At point**.
+3. Choose **See prayer times**. Select a crossing to see where it occurs. Drag the altitude chart or tap the path to inspect the full local day and Qibla at any position. On phones, use **At point**. The Qibla card also gives the turn from the estimated course along the route.
 4. Choose **Save offline**. Wait for **Offline ready**, then open the trip from **Saved trips**. Use **Download** for a separate copy before you travel.
+5. If your departure or arrival changes, choose **Adjust times**. You can shift one leg or keep the same layovers by shifting later legs too. Safar recalculates offline. Select **Update trip** to save the change.
 
 ![A two-leg forecast with prayer crossings, layover and altitude chart](docs/route.jpg)
 
 The timeline solves for prayer boundaries while you move. The schedule at a selected position tells you the times if you stayed there all day. They answer different questions. Time zones can change along the route, so the timeline starts on one clock and lets you switch to UTC, the arrival zone or the approximate local zone.
+
+During the trip, **Following now** uses the device clock to follow the plan. **Find nearest point on route** requests one device location and selects the nearest planned position, showing how far it is from that fix. This keeps the planned time and altitude at that point. The course is estimated from successive positions and can differ from the direction the vehicle or your seat faces. For an independent calculation at your actual location, use the location button on **Today**.
 
 ## What stays available offline
 
@@ -24,11 +27,14 @@ The timeline solves for prayer boundaries while you move. The schedule at a sele
 | Location and prayer calculator | Coordinates, map pins, cities, airports, global terrain, Qibla and settings are stored after setup. Device location depends on the device. |
 | Saved trip | Timed path, map overview, elevation, prayer crossings, settings and any downloaded driving directions stay in this browser. |
 | New routes | Manual stops, modelled flights and imported GPX, KML, GeoJSON and CSV tracks work offline. Street searches, road and rail routing, detailed elevation and street tiles need internet. |
-| Flight history | A local index covers 190,185 flights and 17,390 airport pairs from 16–22 December 2026 UTC. Individual tracks are cached as needed. The 46.3 MB collection is optional under **Offline access**. Online archive searches extend coverage. |
+| Flight tracks | A local index covers 417,660 trajectories and 24,692 directional airport pairs from 13–19 July and 16–22 December 2026 UTC. Individual data files are cached as needed. The full 104.1 MB collection is optional in **Offline access**. |
+| Historical times | An optional 74.3 MB collection adds 21,349,996 historical departures and durations from January 2024 to September 2026. A normal search downloads one small timing file per callsign. The app also includes undated route hints. |
 
-Flight observations come from [adsb.lol](https://www.adsb.lol/docs/open-data/historical), with optional searches through [adsb.aero](https://adsb.aero/api/docs). The adapted database is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [sources, formats and coverage](docs/data.md).
+Flight observations come from [adsb.lol](https://www.adsb.lol/docs/open-data/historical) and [MrAirspace](https://github.com/MrAirspace/aircraft-flight-schedules), with optional searches through [adsb.aero](https://adsb.aero/api/docs). The adapted databases are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [sources, formats and coverage](docs/data.md).
 
-A historical track can be incomplete. Safar identifies possible outliers, chooses a representative measured path, estimates timing from comparable flights and marks interpolated gaps. **Confirm the route and dates with your ticket.** An estimate does not confirm that a flight operates. Try the operating callsign, search by airports or enter times manually if a number is missing. Routes and times are planning estimates. Check local guidance for religious decisions.
+A historical track can be incomplete. Safar identifies possible outliers, chooses a representative measured path, estimates timing from comparable flights and marks interpolated gaps. **Confirm the route and dates with your ticket.** An estimate does not confirm that a flight operates. Try the operating callsign, search by airports or enter times manually if a number is missing. A [comparison with held-out flights](docs/forecasts.md) shows why supplying your own times matters. Check local guidance for religious decisions.
+
+Some flights use a different code over the radio. If you have an airport match but no usable track, **Compare flights** lists other callsigns on the same pair, prioritizing the same airline. Pick a representative path and edit the times. Safar keeps the number from your ticket and identifies the service behind the estimate. You can also use this option when filling in a missing Multi-city leg.
 
 ## Height, calculations and schools
 
@@ -65,6 +71,8 @@ npm run preview
 ```
 
 The check runs unit tests, TypeScript, the production build and Playwright scenarios. The build creates the standalone travel script, bundles the worker, and hashes the offline assets. Deploy the contents of `dist/`, including `.nojekyll`, to the root of the `gh-pages` branch. Source lives on `main`.
+
+Run `npm run check:data` to validate all local flight files. Use `npm run check:forecast` and `npm run check:paths` to reproduce the backtests. The [annual comparison](docs/calculations.md#reproducing-the-berlin-check) uses your own copy of the dissertation.
 
 - [Astronomy and conventions](src/astro)
 - [Travel solver, route matching, forecasting and imports](src/travel)

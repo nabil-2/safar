@@ -3,7 +3,7 @@ import { clock, localDate, zoneLabel } from '../geo/time'
 import { displayTime, schedule } from '../astro/schedule'
 import { primaryEvent, localNoon, atZone } from '../travel/presentation'
 import { names, mainKeys } from '../astro/rules'
-import { qibla } from '../geo/geometry'
+import { facing } from '../travel/course'
 import { MIN } from '../astro/math'
 import { where, firstTime, lastTime } from '../travel/path'
 import type { Prefs } from './local'
@@ -118,6 +118,8 @@ export async function pointCSV(j: Journey, minutes: number, signal?: AbortSignal
       'source',
       'interpolated',
       'qibla_deg_true',
+      'course_deg_true',
+      'qibla_turn_deg_right_positive',
       ...mainKeys.flatMap((k) => [k + '_local', k + '_utc', k + '_basis']),
     ],
   ]
@@ -138,7 +140,7 @@ export async function pointCSV(j: Journey, minutes: number, signal?: AbortSignal
     const zone = atZone(p, leg)
     const solar = schedule(p, localNoon(p, zone), j.rules)
     const wall = (v: number) => localDate(v, zone) + ' ' + clock(v, zone) + ' ' + zoneLabel(v, zone)
-    const bearing = qibla(p).degrees
+    const { direction: bearing, course, turn } = facing(leg, p)
     rows.push([
       new Date(t).toISOString(),
       wall(t),
@@ -152,6 +154,8 @@ export async function pointCSV(j: Journey, minutes: number, signal?: AbortSignal
       leg.source,
       p.gap ? 1 : 0,
       bearing == null ? '' : +bearing.toFixed(2),
+      course == null ? '' : +course.toFixed(2),
+      turn == null ? '' : +turn.toFixed(2),
       ...mainKeys.flatMap((k) => {
         const v = displayTime(solar, k, j.rules)
         return [

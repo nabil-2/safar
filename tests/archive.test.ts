@@ -4,14 +4,27 @@ import { gunzipSync } from 'node:zlib'
 import test from 'node:test'
 import { MIN } from '../src/astro/math'
 import { directory } from '../src/geo/places'
-import { Archive, asCallsign, fromRemote, optionsForFlight } from '../src/travel/archive'
-import { cleanTrack, flightFromHistory, typicalMinute, type History } from '../src/travel/forecast'
+import {
+  Archive,
+  asCallsign,
+  fromRemote,
+  optionsForFlight,
+  remoteObservations,
+  type AircraftData,
+} from '../src/travel/archive'
+import {
+  bridgeHeights,
+  cleanTrack,
+  flightFromHistory,
+  typicalMinute,
+  type History,
+} from '../src/travel/forecast'
 import { localClock, localDate } from '../src/geo/time'
 import { endOf, startOf } from '../src/travel/path'
 
 const dir = directory(JSON.parse(readFileSync('public/data/airports.json', 'utf-8')))
 const load = (id: string) => gunzipSync(readFileSync('public/data/flights/' + id + '.bin'))
-const db = new Archive(JSON.parse(load('index').toString()), async (id) => load(id))
+const db = new Archive(load('index'), async (id) => load(id))
 const from = dir.airport('FRA')!,
   to = dir.airport('JFK')!
 const airline = { from, to, provider: 'adsb.lol' as const, call: 'DLH400' }
@@ -110,4 +123,152 @@ test('Local departure median wraps across midnight', () => {
     start: Date.parse('2026-12-17T23:00Z') + m * MIN,
   })) as History[]
   assert.equal(typicalMinute(records), 0)
+})
+
+test('A long near-airport gap uses observed climb profiles and preserves measured endpoints', () => {
+  const a = { ...from, lat: 25, lon: 50, ground: 0 }
+  const b = { ...to, lat: 25, lon: 54, ground: 0 }
+  function make(day: number, gap: boolean, peak = 10000) {
+    const readings = [10, 3400, 6600, peak, peak, 6400, 3000, 10]
+    return cleanTrack({
+      from: a,
+      to: b,
+      provider: 'adsb.lol',
+      call: 'XXX123',
+      samples: readings.flatMap((altitude, i) =>
+        gap && i > 0 && i < 6
+          ? []
+          : [
+              {
+                lat: 25,
+                lon: 50 + (4 * i) / 7,
+                t: Date.UTC(2026, 1, day, 8, 7 * i),
+                altitude,
+                gap: gap && i === 6,
+              },
+            ],
+      ),
+    })!
+  }
+  const g = make(3, true)
+  const [lo, hi] = g.bridges![0]
+  const profile = bridgeHeights(g, [make(1, false), make(2, false, 10400), make(1, true)])
+  assert.equal(profile.borrowed, 42 * MIN)
+  assert.equal(profile.modelled, 0)
+  assert.deepEqual(profile.donors, ['2026-02-01', '2026-02-02'])
+  assert.equal(profile.points[lo], g.points[lo])
+  assert.equal(profile.points[hi], g.points[hi])
+  const middle = profile.points[Math.round((lo + hi) / 2)]
+  assert.ok(middle.gap && middle.altitude >= 10000)
+  assert.ok(g.points[Math.round((lo + hi) / 2)].altitude < 3000)
+  const model = bridgeHeights(g, [make(1, true)])
+  assert.equal(model.modelled, 42 * MIN)
+  assert.equal(model.borrowed, 0)
+  assert.ok(Math.max(...model.points.map((p) => p.altitude)) > 7000)
+  const future = make(4, false)
+  const observed = flightFromHistory([g, future], a, b, g.date, g.call)
+  assert.equal(observed.evidence?.borrowedMinutes, 0)
+  assert.equal(observed.evidence?.modelledMinutes, 42)
+})
+
+test('Join compatible overnight fragments only with a matching aircraft and plausible motion', () => {
+  const x = Date.parse('2026-07-14T20:30Z') / 1000
+  const head: AircraftData = {
+    callsign: 'DLH401',
+    icao24: '0abc01',
+    start_airport_ident: 'KJFK',
+    end_airport_ident: null,
+    timestamps: [[x, x + 2700, x + 5400]],
+    path: {
+      coordinates: [
+        [
+          [-73.77, 40.643, 90],
+          [-67, 43, 33000],
+          [-60, 46, 36000],
+        ],
+      ],
+    },
+  }
+  const tail: AircraftData = {
+    callsign: 'DLH401',
+    icao24: '0abc01',
+    start_airport_ident: null,
+    end_airport_ident: 'EDDF',
+    timestamps: [[x + 18000, x + 22400, x + 25200]],
+    path: {
+      coordinates: [
+        [
+          [-15, 53, 37000],
+          [0, 52, 34000],
+          [8.56, 50.04, 400],
+        ],
+      ],
+    },
+  }
+  const [whole] = remoteObservations([tail, head], dir)
+  assert.ok(whole.samples[3].gap)
+  assert.ok(!JSON.stringify(whole).includes('0abc01'))
+  const history = cleanTrack(whole)!
+  assert.equal(history.gapMS / MIN, 210)
+  assert.equal(history.span / MIN, 420)
+  assert.equal(history.date, '2026-07-14')
+  assert.equal(history.from.code, 'JFK')
+  assert.equal(history.to.code, 'FRA')
+  for (const incompatible of [
+    { ...tail, icao24: undefined },
+    { ...tail, icao24: 'abc002' },
+    { ...tail, callsign: 'DLH400' },
+    { ...tail, timestamps: [[x + 5700, x + 20000, x + 25000]] },
+    { ...tail, timestamps: [[x + 86400, x + 90000, x + 93000]] },
+    {
+      ...tail,
+      path: {
+        coordinates: [
+          [
+            [-15, 53, 350],
+            [0, 52, 32000],
+            [8.56, 50.04, 420],
+          ],
+        ],
+      },
+    },
+  ])
+    assert.deepEqual(remoteObservations([head, incompatible], dir), [])
+})
+
+test('The July pack recovers overnight JFK to Frankfurt, marks missing ocean coverage and predicts only from earlier flights', async () => {
+  const combined = new Archive(load('index'), async (id) => load(id), load('07/index'))
+  const query = { number: 'LH401', date: '2026-07-14' }
+  const sets = await combined.search(query, dir)
+  assert.equal(sets.length, 6)
+  const [record] = optionsForFlight(query, sets)
+  assert.equal(record.source, 'recorded')
+  assert.equal(startOf(record), Date.parse('2026-07-14T20:05:54Z'))
+  assert.equal(endOf(record), Date.parse('2026-07-15T03:15:17Z'))
+  assert.equal(record.from.code, 'JFK')
+  assert.equal(record.to.code, 'FRA')
+  assert.ok(record.evidence!.gapMinutes > 60)
+  assert.ok(record.points.some((p) => p.gap))
+  const [forecast] = optionsForFlight({ ...query, date: '2027-07-14' }, sets)
+  assert.ok(forecast.evidence!.n >= 3)
+  assert.equal(forecast.evidence!.proxy, undefined)
+  assert.equal(forecast.evidence!.callsign, 'DLH401')
+  const [actualEarlier] = optionsForFlight(
+    query,
+    sets.filter((x) => x.samples[0].t !== startOf(record)),
+  )
+  assert.deepEqual(actualEarlier.evidence!.observations, ['2026-07-13'])
+})
+
+test('The summer and winter index partitions resolve their own rows without seasonal clock mixing', async () => {
+  const combined = new Archive(load('index'), async (id) => load(id), load('07/index'))
+  const query = { number: 'LH400', date: '2027-07-14' }
+  const sets = await combined.search(query, dir)
+  assert.ok(sets.length > 10)
+  const [summer] = optionsForFlight(query, sets)
+  const [winter] = optionsForFlight({ ...query, date: '2027-01-21' }, sets)
+  assert.equal(summer.evidence!.date.slice(0, 7), '2026-07')
+  assert.equal(winter.evidence!.date.slice(0, 7), '2026-12')
+  assert.ok(summer.evidence!.observations.every((s) => s.startsWith('2026-07')))
+  assert.ok(winter.evidence!.observations.every((s) => s.startsWith('2026-12')))
 })

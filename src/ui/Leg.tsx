@@ -49,7 +49,9 @@ export function legHeight(leg: Leg) {
 
 export function LegInfo({ leg, prefs }: { leg: Leg; prefs: Prefs }) {
   const e = leg.evidence
+  const timing = leg.timing
   const gap = e?.gapCount ?? 0
+  const spread = timing ? timing.departureSpread : e?.departureSpread
   return (
     <div className="leg-info">
       <div className="metrics">
@@ -68,6 +70,69 @@ export function LegInfo({ leg, prefs }: { leg: Leg; prefs: Prefs }) {
           {text}
         </p>
       ))}
+      {spread != null && leg.source !== 'recorded' && (
+        <p className="hint">
+          Half of the past departures were within {Math.max(1, spread)} min of the median local
+          time. Schedule changes and delays can be much larger.
+        </p>
+      )}
+      {timing && (
+        <details className="evidence">
+          <summary>
+            {timing.kind === 'dated'
+              ? 'Observed times · ' + timing.firstDate
+              : (timing.kind === 'seasonal'
+                  ? 'Same season'
+                  : timing.kind === 'recent'
+                    ? 'Recent history'
+                    : 'Later observations') +
+                ' · ' +
+                timing.n +
+                ' flight' +
+                (timing.n === 1 ? '' : 's')}
+            <ChevronDown size={16} className="arrow" />
+          </summary>
+          <div className="prose">
+            <p>
+              {timing.call} · {timing.firstDate}
+              {timing.lastDate !== timing.firstDate ? ' to ' + timing.lastDate : ''}.{' '}
+              {timing.kind === 'dated' ? 'Observed endpoints' : 'Typical airborne times'} ·{' '}
+              {clock(timing.departure, leg.from.zone, prefs.twelve)} –{' '}
+              {clock(timing.departure + timing.durationMinutes * MIN, leg.to.zone, prefs.twelve)}.
+              Local airport clocks.
+            </p>
+            {timing.kind !== 'dated' && (
+              <p>
+                Median duration {duration(timing.durationMinutes * MIN)}. Range{' '}
+                {duration(timing.minMinutes * MIN)} – {duration(timing.maxMinutes * MIN)}.{' '}
+                {timing.excluded} timing outliers excluded.
+              </p>
+            )}
+            <p>
+              These are first and last positions near the airports, rounded to minutes. Carrier
+              schedules and gate times can differ. The path is calculated separately.
+            </p>
+            <p>
+              Times from{' '}
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href="https://github.com/MrAirspace/aircraft-flight-schedules"
+              >
+                MrAirspace
+              </a>{' '}
+              using adsb.lol ·{' '}
+              <a
+                target="_blank"
+                rel="noreferrer"
+                href="https://opendatacommons.org/licenses/odbl/1-0/"
+              >
+                ODbL 1.0
+              </a>
+            </p>
+          </div>
+        </details>
+      )}
       {e && (
         <details className="evidence">
           <summary>
@@ -96,6 +161,18 @@ export function LegInfo({ leg, prefs }: { leg: Leg; prefs: Prefs }) {
                 : 'No flagged reception gaps.'}{' '}
               Flight positions, barometric heights and airport matches are approximate.
             </p>
+            {!!e.borrowedMinutes && (
+              <p>
+                Height for {duration(e.borrowedMinutes * MIN)} of missing coverage uses observations
+                from {e.donorDates?.join(', ')}.
+              </p>
+            )}
+            {!!e.modelledMinutes && (
+              <p>
+                Height for {duration(e.modelledMinutes * MIN)} of missing coverage uses a modelled
+                flight profile.
+              </p>
+            )}
             <p>
               Data from{' '}
               <a target="_blank" rel="noreferrer" href={'https://' + e.archive}>
@@ -135,11 +212,13 @@ export function DateTime({
   value,
   onChange,
   zoneEdit = true,
+  timeOnly = false,
 }: {
   title: string
   value: Stamp
   onChange: (s: Stamp) => void
   zoneEdit?: boolean
+  timeOnly?: boolean
 }) {
   const [edit, setEdit] = useState(false)
   const times = candidates(value.date, value.clock, value.zone)
@@ -166,13 +245,17 @@ export function DateTime({
         />
       )}
       <div className="stamp-fields">
-        <input
-          type="date"
-          required
-          aria-label={title + ' date'}
-          value={value.date}
-          onChange={(e) => onChange({ ...value, date: e.target.value, late: false })}
-        />
+        {timeOnly ? (
+          <small>{value.date}</small>
+        ) : (
+          <input
+            type="date"
+            required
+            aria-label={title + ' date'}
+            value={value.date}
+            onChange={(e) => onChange({ ...value, date: e.target.value, late: false })}
+          />
+        )}
         <input
           type="time"
           required
@@ -273,7 +356,11 @@ export function LegReview({ leg, prefs, editing, error, onUse, onBack }: ReviewP
           {routeTitle([leg])}
         </h2>
         <p className="hint">
-          {[leg.label, modeNames[leg.mode], leg.evidence && airlineName(leg.evidence.callsign)]
+          {[
+            leg.label,
+            modeNames[leg.mode],
+            (leg.evidence || leg.timing) && airlineName(leg.timing?.call ?? leg.evidence!.callsign),
+          ]
             .filter(Boolean)
             .join(' · ')}
         </p>

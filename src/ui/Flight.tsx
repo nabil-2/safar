@@ -9,19 +9,14 @@ import {
   Search,
 } from 'lucide-react'
 import { HOUR, MIN, type Coordinate } from '../astro/math'
-import { getDirectory, asPlace } from '../geo/places'
-import { loadTerrain } from '../geo/terrain'
-import { clock, dateLabel, duration, localDate } from '../geo/time'
-import {
-  airlineName,
-  asCallsign,
-  asTicket,
-  getArchive,
-  optionsForFlight,
-  onlineSearch,
-  type Archive,
-} from '../travel/archive'
+import { asPlace } from '../geo/places'
+import { clock, dateLabel, duration, localDate, dayDifference } from '../geo/time'
+import { lookupService, serviceCatalogue, type Service } from '../travel/services'
+import { airlineName, asCallsign, asTicket, getArchive, type Archive } from '../travel/archive'
 import { endOf, estimateAirDuration, greatCircleFlight, startOf } from '../travel/path'
+import { findFlights } from '../travel/findFlights'
+import { FlightSequence } from './FlightSequence'
+import { CompareFlights } from './FlightDetails'
 import type { Leg, Place } from '../travel/types'
 import type { Prefs } from '../storage/local'
 import { errorText, Numeric, Notice, Tabs, Wait, useOnline } from './common'
@@ -52,17 +47,29 @@ function AutoComplete({
   search: (v: string) => void
 }) {
   const [book, setBook] = useState<Archive>()
+  const [services, setServices] = useState<Uint8Array>(new Uint8Array())
   const [show, setShow] = useState(false)
   const [index, focus] = useState(-1)
   useEffect(() => {
     getArchive()
       .then(setBook)
       .catch(() => {})
+    serviceCatalogue()
+      .then(setServices)
+      .catch(() => {})
   }, [])
   const options = useMemo(() => {
-    const list = book?.suggestions(value) ?? []
+    const list: [string, string, string][] = (book?.suggestions(value) ?? []).map(([v, a, b]) => [
+      v,
+      a,
+      b,
+    ])
+    for (const [v, a, b] of lookupService(services, value, true)) {
+      if (list.length === 6) break
+      if (!list.some(([s, f, t]) => s === v && a === f && b === t)) list.push([v, a, b])
+    }
     return list.some(([call]) => asCallsign(call) === asCallsign(value)) ? [] : list
-  }, [book, value])
+  }, [book, services, value])
   const pick = (call: string) => {
     const ticket = asTicket(call)
     set(ticket)
@@ -149,10 +156,15 @@ export function AirResults({
   choose: (l: Leg) => void
   view: (l: Leg) => void
 }) {
+  const [all, setAll] = useState(false)
+  const dayChange = (l: Leg) => {
+    const days = dayDifference(localDate(startOf(l), l.from.zone), localDate(endOf(l), l.to.zone))
+    return days ? ' ' + (days > 0 ? '+' : '') + days + 'd' : ''
+  }
   return (
     <div className="air-results stack-sm">
       <strong>{legs.length > 1 ? 'Choose your route' : 'Suggested route'}</strong>
-      {legs.map((l, i) => (
+      {(all ? legs : legs.slice(0, 6)).map((l, i) => (
         <button
           type="button"
           className="result"
@@ -164,21 +176,43 @@ export function AirResults({
           <div className="stack-sm">
             <div className="flight-label">
               <strong>{routeTitle([l])}</strong>{' '}
-              <b>{l.source === 'recorded' ? 'Recorded' : 'Estimate'}</b>
+              <b>
+                {l.source === 'recorded' ? 'Recorded' : !l.evidence ? 'Modelled path' : 'Estimate'}
+              </b>
             </div>
             <span>
               {clock(startOf(l), l.from.zone, prefs.twelve)} –{' '}
-              {clock(endOf(l), l.to.zone, prefs.twelve)} · {duration(endOf(l) - startOf(l))}
+              {clock(endOf(l), l.to.zone, prefs.twelve)}
+              {dayChange(l)} · {duration(endOf(l) - startOf(l))}
             </span>
             <small>
-              {dateLabel(startOf(l), l.from.zone, true)} · {l.evidence!.callsign}
+              {dateLabel(startOf(l), l.from.zone, true)} · {l.timing?.call ?? l.evidence?.callsign}
               {l.source === 'forecast' &&
-                ' · ' + l.evidence!.n + ' flight' + (l.evidence!.n === 1 ? '' : 's')}
+                l.evidence &&
+                ' · ' + l.evidence.n + ' track' + (l.evidence.n === 1 ? '' : 's')}
             </small>
+            {l.evidence?.proxy && <small>Similar route · {l.evidence.callsign}</small>}
+            {l.timing && (
+              <small>
+                {l.timing.kind === 'dated'
+                  ? 'Observed endpoint times'
+                  : l.timing.n +
+                    ' historical departure' +
+                    (l.timing.n === 1 ? '' : 's') +
+                    (l.timing.kind === 'seasonal' ? ' · same season' : '') +
+                    ' · through ' +
+                    l.timing.lastDate}
+              </small>
+            )}
           </div>
           <ChevronRight size={17} />
         </button>
       ))}
+      {legs.length > 6 && (
+        <button className="text-btn" onClick={() => setAll(!all)}>
+          {all ? 'Show fewer' : 'Show all ' + legs.length + ' results'}
+        </button>
+      )}
       <p className="hint">
         Times are local to each airport. Estimates use historical paths. Confirm your flight and
         dates before travelling.
@@ -187,8 +221,17 @@ export function AirResults({
   )
 }
 
-export function Flight({ prefs, previous, onReview, onMap, onPreview, onPins }: EntryProps) {
-  const [mode, setMode] = useState<'number' | 'pair'>('number')
+export function Flight({
+  prefs,
+  previous,
+  onReview,
+  onMap,
+  onPreview,
+  onPins,
+  previewSequence,
+  onSequence,
+}: EntryProps & { previewSequence: (legs: Leg[]) => void; onSequence: (legs: Leg[]) => void }) {
+  const [mode, setMode] = useState<'number' | 'pair' | 'sequence'>('number')
   const [number, setNumber] = useState('')
   const [from, setFrom] = useState<Place | undefined>(() => previous?.to)
   const [to, setTo] = useState<Place>()
@@ -201,6 +244,7 @@ export function Flight({ prefs, previous, onReview, onMap, onPreview, onPins }: 
   const [busy, setBusy] = useState('')
   const [notice, setNotice] = useState('')
   const [onlineHint, setOnlineHint] = useState('')
+  const [hints, setHints] = useState<Service[]>([])
   const [remote, setRemote] = useState(false)
   const directory = useDirectory()
   const online = useOnline()
@@ -208,6 +252,7 @@ export function Flight({ prefs, previous, onReview, onMap, onPreview, onPins }: 
   const flightDate = when.date
   const pair = mode === 'pair'
   const manual = pair && from && to
+  const comparison = !pair && items?.length === 1 && !items[0].evidence ? items[0] : undefined
   useEffect(
     () => () => {
       request.current?.abort()
@@ -219,6 +264,7 @@ export function Flight({ prefs, previous, onReview, onMap, onPreview, onPins }: 
     setBusy('')
     setNotice('')
     setOnlineHint('')
+    setHints([])
     setItems(undefined)
     setRemote(false)
     onPreview(undefined)
@@ -263,6 +309,17 @@ export function Flight({ prefs, previous, onReview, onMap, onPreview, onPins }: 
     clear()
     setMode('pair')
   }
+  function chooseRoute([, a, b]: Service) {
+    const origin = directory?.airport(a)
+    const destination = directory?.airport(b)
+    if (!origin || !destination) return
+    clear()
+    setMode('pair')
+    setFrom(origin)
+    setTo(destination)
+    setWhen({ ...when, zone: origin.zone, late: false })
+    setEnd(undefined)
+  }
   let expected: Stamp | undefined
   if (manual) {
     try {
@@ -300,44 +357,17 @@ export function Flight({ prefs, previous, onReview, onMap, onPreview, onPins }: 
         to: pair ? to : undefined,
       }
       setBusy('Checking flight history')
-      const [dir, archive] = await Promise.all([getDirectory(), getArchive(), loadTerrain()])
-      let warning = ''
-      const local = await archive.search(query, dir).catch((e) => {
-        warning = errorText(e)
-        return []
+      const { legs, routes, notice, onlineHint, remote } = await findFlights(query, {
+        signal: c.signal,
+        online,
+        extended,
+        onRemote: () => setBusy('Checking the online archive'),
       })
       if (c.signal.aborted) return
-      let legs = optionsForFlight(query, local)
-      const historical =
-        !legs.some((l) => l.source === 'recorded') && flightDate < localDate(Date.now(), 'UTC')
-      if (online && (extended || !legs.length || historical)) {
-        setBusy('Checking the online archive')
-        setRemote(true)
-        try {
-          const { observations, coverage } = await onlineSearch(query, dir, c.signal)
-          if (c.signal.aborted) return
-          legs = optionsForFlight(query, [...observations, ...local])
-          setOnlineHint(
-            'Online history · ' +
-              coverage.first_date +
-              ' to ' +
-              coverage.last_date +
-              '. ' +
-              (observations.length
-                ? observations.length + ' matching tracks returned.'
-                : 'No additional matching tracks returned.'),
-          )
-        } catch (e) {
-          if (!c.signal.aborted) setOnlineHint(errorText(e))
-        }
-      }
-      if (c.signal.aborted) return
-      if (!legs.length) {
-        setNotice(
-          warning ||
-            'No reliable track found. Check the operating callsign, try both airports or use your own times.',
-        )
-      }
+      setRemote(remote)
+      setOnlineHint(onlineHint)
+      setNotice(notice)
+      setHints(routes)
       setItems(legs)
       onPreview(legs[0])
     } catch (e) {
@@ -351,157 +381,219 @@ export function Flight({ prefs, previous, onReview, onMap, onPreview, onPins }: 
       <Tabs
         active={mode}
         onChange={(v) => {
+          if (v === mode) return
+          previewSequence([])
           if (v === 'pair') pairMode()
           else {
             clear()
-            setMode('number')
+            setMode(v)
           }
         }}
         aria="Find a flight"
-        items={{ number: 'Flight number', pair: 'Airports' }}
+        items={{ number: 'Flight number', pair: 'Airports', sequence: 'Multi-city' }}
       />
-      {pair ? (
-        <div className="endpoints">
-          <PlaceSearch air label="From" selected={from} onSelect={depart} clear={() => depart()} />
-          <button
-            title="Swap airports"
-            aria-label="Swap airports"
-            className="swap"
-            onClick={() => {
-              depart(to)
-              arrive(from)
-            }}
-          >
-            <ArrowUpDown size={16} />
-          </button>
-          <PlaceSearch air label="To" selected={to} onSelect={arrive} clear={() => arrive()} />
-        </div>
-      ) : (
-        <AutoComplete
-          value={number}
-          set={(v) => {
-            clear()
-            setNumber(v)
-          }}
-          search={(v) => void search(v)}
+      {mode === 'sequence' ? (
+        <FlightSequence
+          previous={previous}
+          prefs={prefs}
+          initial={{ number, date: flightDate }}
+          onUse={onSequence}
+          onPreview={previewSequence}
         />
-      )}
-      <label className="form-field">
-        <span>Departure date</span>
-        <input
-          type="date"
-          aria-label="Departure date"
-          value={flightDate}
-          onChange={(e) => {
-            clear()
-            setWhen({ ...when, date: e.target.value })
-            setEnd(undefined)
-          }}
-        />
-        <small>Use the date at your departure airport.</small>
-      </label>
-      {busy ? (
-        <button className="secondary" onClick={() => clear()}>
-          <Wait>{busy}</Wait> · Cancel
-        </button>
       ) : (
-        <button className="primary" onClick={() => void search(number)}>
-          <Search size={16} />
-          {pair ? 'Find similar flights' : 'Find flight'}
-        </button>
-      )}
-      {items && !!items.length && (
-        <AirResults legs={items} prefs={prefs} choose={onReview} view={onPreview} />
-      )}
-      {notice && <Notice>{notice}</Notice>}
-      {onlineHint && <small>{onlineHint}</small>}
-      {online && items && !remote && (
-        <button className="text-btn" onClick={() => void search(number, true)}>
-          <Cloud size={16} />
-          Check online history too
-        </button>
-      )}
-      {items && !pair && (
-        <button className="secondary" onClick={pairMode}>
-          Enter airports & times <ArrowRight size={16} />
-        </button>
-      )}
-      {!items && !busy && !pair && (
-        <div className="examples">
-          <small>Try a route</small>
-          {['LH400', 'EK1', 'SQ25'].map((v, i) => (
-            <button
-              key={v}
-              onClick={() => {
-                setNumber(v)
-                void search(v)
-              }}
-            >
-              {v} <span>{['FRA → JFK', 'DXB → LHR', 'JFK → FRA → SIN'][i]}</span>
-              <ChevronRight size={15} />
-            </button>
-          ))}
-        </div>
-      )}
-      {manual && (
-        <details className="settings-group" open={items?.length === 0 || !online || undefined}>
-          <summary>
-            Enter flight times & altitude
-            <ChevronDown className="arrow" size={16} />
-          </summary>
-          <div className="form-stack">
-            <p className="hint">
-              Estimate a great-circle flight with a climb and descent between these airports.
-            </p>
-            <DateTime
-              title="Takeoff"
-              value={when}
-              onChange={(v) => {
-                setWhen(v)
-                setFrom({ ...from, zone: v.zone })
-                setEnd(undefined)
-                clear()
-              }}
-            />
-            {(end || expected) && (
-              <DateTime
-                title="Landing"
-                value={(end || expected)!}
-                onChange={(v) => {
-                  setEnd(v)
-                  setTo({ ...to, zone: v.zone })
-                  clear()
-                }}
+        <>
+          {pair ? (
+            <div className="endpoints">
+              <PlaceSearch
+                air
+                label="From"
+                selected={from}
+                onSelect={depart}
+                clear={() => depart()}
               />
-            )}
-            <Numeric
-              label="Cruise altitude above sea level"
-              unit={prefs.feet ? 'ft' : 'm'}
-              value={toShown(cruise, prefs.feet)}
-              min={1}
-              max={Number.MAX_SAFE_INTEGER}
-              onChange={(v) => setCruise(v * units(prefs.feet))}
+              <button
+                title="Swap airports"
+                aria-label="Swap airports"
+                className="swap"
+                onClick={() => {
+                  depart(to)
+                  arrive(from)
+                }}
+              >
+                <ArrowUpDown size={16} />
+              </button>
+              <PlaceSearch air label="To" selected={to} onSelect={arrive} clear={() => arrive()} />
+            </div>
+          ) : (
+            <AutoComplete
+              value={number}
+              set={(v) => {
+                clear()
+                setNumber(v)
+              }}
+              search={(v) => void search(v)}
             />
-            <button className="secondary" disabled={!expected} onClick={goManual}>
-              Use modelled flight <ArrowRight size={17} />
+          )}
+          <label className="form-field">
+            <span>Departure date</span>
+            <input
+              type="date"
+              aria-label="Departure date"
+              value={flightDate}
+              onChange={(e) => {
+                clear()
+                setWhen({ ...when, date: e.target.value })
+                setEnd(undefined)
+              }}
+            />
+            <small>Use the date at your departure airport.</small>
+          </label>
+          {busy ? (
+            <button className="secondary" onClick={() => clear()}>
+              <Wait>{busy}</Wait> · Cancel
             </button>
-          </div>
-        </details>
+          ) : (
+            <button className="primary" onClick={() => void search(number)}>
+              <Search size={16} />
+              {pair ? 'Find similar flights' : 'Find flight'}
+            </button>
+          )}
+          {items && !!items.length && (
+            <AirResults legs={items} prefs={prefs} choose={onReview} view={onPreview} />
+          )}
+          {notice && <Notice>{notice}</Notice>}
+          {!!hints.length && (
+            <div className="examples">
+              <small>Possible routes · dates unconfirmed</small>
+              {hints.map(([code, a, b, n]) => (
+                <button key={a + b} onClick={() => chooseRoute([code, a, b, n])}>
+                  {a} → {b} <span>Use these airports</span>
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            </div>
+          )}
+          {comparison && (
+            <CompareFlights
+              number={number}
+              date={flightDate}
+              from={comparison.from}
+              to={comparison.to}
+              twelve={prefs.twelve}
+              onUse={onReview}
+              onPreview={onPreview}
+            />
+          )}
+          {hints.length === 1 && directory && (
+            <CompareFlights
+              number={number}
+              date={flightDate}
+              from={directory.airport(hints[0][1])!}
+              to={directory.airport(hints[0][2])!}
+              twelve={prefs.twelve}
+              onUse={onReview}
+              onPreview={onPreview}
+            />
+          )}
+          {onlineHint && <small>{onlineHint}</small>}
+          {online && items && !remote && (
+            <button className="text-btn" onClick={() => void search(number, true)}>
+              <Cloud size={16} />
+              Check online history too
+            </button>
+          )}
+          {items && !pair && (
+            <button className="secondary" onClick={pairMode}>
+              Enter airports & times <ArrowRight size={16} />
+            </button>
+          )}
+          {!items && !busy && !pair && (
+            <div className="examples">
+              <small>Try a route</small>
+              {['LH400', 'EK1', 'SQ25'].map((v, i) => (
+                <button
+                  key={v}
+                  onClick={() => {
+                    setNumber(v)
+                    void search(v)
+                  }}
+                >
+                  {v} <span>{['FRA → JFK', 'DXB → LHR', 'JFK → FRA → SIN'][i]}</span>
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            </div>
+          )}
+          {manual && (
+            <details className="settings-group" open={items?.length === 0 || !online || undefined}>
+              <summary>
+                Enter flight times & altitude
+                <ChevronDown className="arrow" size={16} />
+              </summary>
+              <div className="form-stack">
+                <p className="hint">
+                  Estimate a great-circle flight with a climb and descent between these airports.
+                </p>
+                <DateTime
+                  title="Takeoff"
+                  timeOnly
+                  value={when}
+                  onChange={(v) => {
+                    setWhen(v)
+                    setFrom({ ...from, zone: v.zone })
+                    setEnd(undefined)
+                    clear()
+                  }}
+                />
+                {(end || expected) && (
+                  <DateTime
+                    title="Landing"
+                    value={(end || expected)!}
+                    onChange={(v) => {
+                      setEnd(v)
+                      setTo({ ...to, zone: v.zone })
+                      clear()
+                    }}
+                  />
+                )}
+                <Numeric
+                  label="Cruise altitude above sea level"
+                  unit={prefs.feet ? 'ft' : 'm'}
+                  value={toShown(cruise, prefs.feet)}
+                  min={1}
+                  max={Number.MAX_SAFE_INTEGER}
+                  onChange={(v) => setCruise(v * units(prefs.feet))}
+                />
+                <button className="secondary" disabled={!expected} onClick={goManual}>
+                  Use modelled flight <ArrowRight size={17} />
+                </button>
+              </div>
+            </details>
+          )}
+          {!pair && number && asCallsign(number) !== number && (
+            <small>Matching callsign · {asCallsign(number)}</small>
+          )}
+          <p className="hint">
+            History from{' '}
+            <a href="https://adsb.lol" target="_blank" rel="noreferrer">
+              adsb.lol
+            </a>
+            , 13–19 July and 16–22 Dec 2026. Times from{' '}
+            <a
+              href="https://github.com/MrAirspace/aircraft-flight-schedules"
+              target="_blank"
+              rel="noreferrer"
+            >
+              MrAirspace
+            </a>
+            , Jan 2024 to Sep 2026.{' '}
+            {online
+              ? 'For missing or past flights, Safar also checks adsb.aero by flight number or airports and date.'
+              : 'Offline searches use downloaded tracks.'}{' '}
+            Codeshares and schedules can change.
+          </p>
+        </>
       )}
-      {!pair && number && asCallsign(number) !== number && (
-        <small>Matching callsign · {asCallsign(number)}</small>
-      )}
-      <p className="hint">
-        History from{' '}
-        <a href="https://adsb.lol" target="_blank" rel="noreferrer">
-          adsb.lol
-        </a>
-        , 16–22 Dec 2026.{' '}
-        {online
-          ? 'For missing or past flights, Safar also checks adsb.aero by flight number or airports and date.'
-          : 'Offline searches use downloaded tracks.'}{' '}
-        Codeshares and schedules can change.
-      </p>
     </div>
   )
 }

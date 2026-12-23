@@ -43,6 +43,7 @@ export interface Maneuver {
 export interface Evidence {
   archive: 'adsb.lol' | 'adsb.aero'
   callsign: string
+  proxy?: boolean
   date: string
   n: number
   rejected: number
@@ -54,6 +55,10 @@ export interface Evidence {
   medianMinutes: number
   /** Date(s) of the actual flights underlying an estimate. */
   observations: string[]
+  donorDates?: string[]
+  borrowedMinutes?: number
+  modelledMinutes?: number
+  departureSpread?: number
 }
 export interface Leg {
   mode: Mode
@@ -63,9 +68,24 @@ export interface Leg {
   points: TrackPoint[]
   label?: string
   evidence?: Evidence
+  timing?: FlightTiming
   directions?: Maneuver[]
   notes?: string[]
   km?: number
+}
+/** Independent timing evidence. These records have no intermediate positions. */
+export interface FlightTiming {
+  call: string
+  kind: 'dated' | 'recent' | 'seasonal' | 'earlier-coverage'
+  firstDate: string
+  lastDate: string
+  n: number
+  excluded: number
+  departure: number
+  durationMinutes: number
+  minMinutes: number
+  maxMinutes: number
+  departureSpread?: number
 }
 export interface Crossing {
   key: EventKey

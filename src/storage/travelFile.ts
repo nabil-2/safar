@@ -110,7 +110,7 @@ ${legs.map((l) => `<p><b>${html(trackDescription(l))}</b> · ${l.source}</p><sma
 </section>
 <footer><p>${html(methods[rules.method].name)} · ${schools[rules.school]} · ${rules.shadow === 1 ? 'One shadow' : 'Two shadows'} · ${highRules[rules.high]}. ${rules.dip ? 'Height adjustment enabled.' : 'Height adjustment disabled.'}</p>
 <p>Plans use estimated positions and times. The travel file works offline. Open it in a browser with JavaScript to calculate times between stops. Keep your file private.</p>
-<p><a href="https://nabil-2.github.io/safar/">Safar</a> · <a href="https://github.com/nabil-2/safar/blob/main/docs/data.md">Data sources</a> · Flight data from adsb.lol via adsb.aero or the Safar archive · © OpenStreetMap contributors · ODbL 1.0 · GeoNames CC BY 4.0 · NOAA ETOPO · Mapzen</p></footer>
+<p><a href="https://nabil-2.github.io/safar/">Safar</a> · <a href="https://github.com/nabil-2/safar/blob/main/docs/data.md">Data sources</a> · Flight data from adsb.lol, adsb.aero and MrAirspace · © OpenStreetMap contributors · ODbL 1.0 · GeoNames CC BY 4.0 · NOAA ETOPO · Mapzen</p></footer>
 <script id="data" type="application/json">${data}</script>
 <script>${script.replace(/<\/script/gi, '<\\/script')}</script></body></html>`
 }

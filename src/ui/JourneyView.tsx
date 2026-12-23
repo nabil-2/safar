@@ -1,4 +1,5 @@
-import type { Journey } from '../travel/types'
+import type { Journey, Leg } from '../travel/types'
+import { AdjustTimes } from './AdjustTimes'
 import type { Prefs } from '../storage/local'
 
 import { useState, useMemo, useRef, useEffect } from 'react'
@@ -8,6 +9,7 @@ import {
   Check,
   ChevronDown,
   CircleCheck,
+  Clock3,
   Download,
   FileJson,
   FileSpreadsheet,
@@ -43,6 +45,7 @@ interface ViewProps {
   onEdit: () => void
   onSettings: () => void
   onCalculate: () => void
+  onReschedule: (legs: Leg[]) => void
   onSave: (j: Journey, copy: boolean) => void
   saving: boolean
   toast: (text: string) => void
@@ -320,6 +323,7 @@ export default function JourneyView(props: ViewProps) {
   const [position, setPosition] = useState(start)
   const [showSave, setShowSave] = useState(false)
   const [showDownload, setShowDownload] = useState(false)
+  const [adjust, setAdjust] = useState(false)
   const [mode, setMode] = useState<ClockMode>('departure')
   const [full, all] = useState(false)
   const [name, setName] = useState(journey.name)
@@ -370,6 +374,9 @@ export default function JourneyView(props: ViewProps) {
             <span>{duration(end - start)}</span>
             <span>{km(legs.reduce((s, l) => s + (l.km ?? 0), 0))}</span>
             {forecast && <span className="chip">Flight estimate</span>}
+            <button type="button" className="adjust-btn" onClick={() => setAdjust(true)}>
+              <Clock3 size={14} /> Adjust times
+            </button>
           </div>
         </div>
         <div className="btns">
@@ -407,6 +414,17 @@ export default function JourneyView(props: ViewProps) {
           </button>
         </div>
       </div>
+      {adjust && (
+        <AdjustTimes
+          route={uniqueLegs}
+          at={at}
+          onChange={(v) => {
+            setAdjust(false)
+            props.onReschedule(v)
+          }}
+          onClose={() => setAdjust(false)}
+        />
+      )}
       {changed && (
         <div className="updated-rules">
           <span>This trip uses different calculation settings.</span>
@@ -461,7 +479,7 @@ export default function JourneyView(props: ViewProps) {
           />
         </div>
         <div className="position-box">
-          <Position journey={journey} prefs={prefs} at={at} point={point} />
+          <Position journey={journey} prefs={prefs} at={at} point={point} seek={seek} />
         </div>
         <div className="details-box">
           <Details journey={journey} prefs={prefs} onSettings={onSettings} seek={jump} />

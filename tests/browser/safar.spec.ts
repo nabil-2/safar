@@ -269,6 +269,15 @@ test('phone route import is local, with exact times and heights', async ({ page,
   await expect(page.locator('.timeline')).toContainText('Dhuhr')
   await button(page, 'At point').click()
   await expect(page.locator('.current-height')).toContainText('110 m')
+  await context.grantPermissions(['geolocation'])
+  await context.setGeolocation({ latitude: 53, longitude: 11.5, accuracy: 8 })
+  await button(page, 'Find nearest point on route').click()
+  await expect(page.locator('.point-card')).toContainText('Nearest planned point · 0 m')
+  await expect(page.locator('.current-height')).toContainText('260 m')
+  await expect(page.locator('.result-page .compass-card')).toContainText('of travel')
+  await page.locator('.result-page .compass-card').click()
+  await expect(page.getByRole('dialog')).toContainText('planned course')
+  await button(page, 'Close dialog').click()
   await noOverflow(page)
 })
 
@@ -305,4 +314,178 @@ test('the public introduction uses the same offline solar calculation for its al
   await noOverflow(page)
   await page.getByRole('banner').getByRole('link', { name: 'Open Safar', exact: true }).click()
   await expect(page.locator('.daily')).toBeVisible()
+})
+
+test('historical timing lookups are cached separately from path observations', async ({
+  page,
+  context,
+}) => {
+  await today(page)
+  // Simulate an archive outage without blocking same-origin history or the service worker.
+  await page.evaluate(() => {
+    const real = window.fetch
+    window.fetch = (url, options) =>
+      String(url).startsWith('https://adsb.aero/')
+        ? Promise.reject(new Error('Archive not reachable'))
+        : real(url, options)
+  })
+  await tab(page, 'Trip planner').click()
+  await flight(page, 'LH401', '2024-08-03', 'JFK → FRA')
+  await expect(page.locator('.plan-controls .chip')).not.toHaveText('Recorded flight')
+  await expect(page.locator('.plan-controls')).toContainText(
+    'Observed endpoint times for this date',
+  )
+  await expect(page.locator('.plan-controls')).toContainText('LH401 · Flight · Lufthansa')
+  await expect(field(page, 'Departure time')).toHaveValue('17:10')
+  await expect(field(page, 'Arrival time')).toHaveValue('05:38')
+  await expect(field(page, 'Arrival date')).toHaveValue('2024-08-04')
+  const buckets = await page.evaluate(async () => {
+    const stores = await caches.keys()
+    return (await (await caches.open(stores.find((x) => x.includes('-times-'))!)).keys()).length
+  })
+  expect(buckets).toEqual(1)
+  await context.setOffline(true)
+  await page.reload()
+  await flight(page, 'LH401', '2027-07-14', 'JFK → FRA')
+  await expect(page.locator('.plan-controls')).toContainText('Same season')
+  await expect(page.locator('.plan-controls')).toContainText('Half of the past departures')
+  await expect(field(page, 'Departure date').filter({ visible: true })).toHaveValue('2027-07-14')
+  await computed(page)
+  await expect(page.locator('.timeline')).toContainText('Arrive FRA')
+})
+
+test('an undated route hint can prefill both airports without promising a flight', async ({
+  page,
+  context,
+}) => {
+  await today(page)
+  await context.setOffline(true)
+  await tab(page, 'Trip planner').click()
+  await field(page, 'Departure date').fill('2027-02-02')
+  await field(page, 'Flight number').fill('BA117')
+  await button(page, 'Find flight').click()
+  await expect(page.locator('.plan-controls')).toContainText('Possible routes · dates unconfirmed')
+  await page.getByRole('button', { name: /LHR → JFK.+Use these airports/ }).click()
+  await field(page, 'Takeoff time').fill('10:30')
+  await button(page, 'Use modelled flight').click()
+  await expect(page.locator('.plan-controls .chip')).toHaveText('Modelled flight')
+  await expect(field(page, 'Flight label')).toHaveValue('BA117')
+  await expect(field(page, 'Departure date').filter({ visible: true })).toHaveValue('2027-02-02')
+})
+
+test('a ticket with a different callsign can borrow a comparable path offline', async ({
+  page,
+  context,
+}) => {
+  await today(page)
+  await tab(page, 'Trip planner').click()
+  await button(page, 'Airports').click()
+  await setPlace(page, 'From', 'LHR')
+  await setPlace(page, 'To', 'JFK')
+  await field(page, 'Departure date').fill('2027-01-21')
+  await button(page, 'Find similar flights').click()
+  await expect(page.locator('.result').first()).toBeVisible()
+  await context.setOffline(true)
+  await button(page, 'Flight number').click()
+  await field(page, 'Flight number').fill('BA117')
+  await button(page, 'Find flight').click()
+  await button(page, 'Compare flights on LHR → JFK').click()
+  const example = page.locator('.result').first()
+  await expect(example).toContainText('Same airline')
+  const call = await example.locator('strong').innerText()
+  await example.click()
+  await expect(field(page, 'Flight label')).toHaveValue('BA117')
+  await expect(page.locator('.plan-controls .chip')).toHaveText('Estimated flight')
+  await expect(page.locator('.leg-info')).toContainText('A match to BA117 is unconfirmed')
+  await expect(page.locator('.leg-info')).toContainText(call)
+  await computed(page)
+  await expect(page.locator('.timeline')).toContainText('BA117')
+})
+
+test('Multi-city connects duplicate flight numbers in local-date order and checks transfers', async ({
+  page,
+  context,
+}) => {
+  await today(page)
+  await tab(page, 'Trip planner').click()
+  await page.setViewportSize({ width: 360, height: 800 })
+  await button(page, 'Multi-city').click()
+  await field(page, 'Flight 1 departure date').fill('2027-01-21')
+  await button(page, 'Try SQ25 via FRA').click()
+  await button(page, 'Add flight').click()
+  await expect(field(page, 'Flight 3 departure date')).toHaveValue('2027-01-22')
+  await button(page, 'Remove flight 3').click()
+  await field(page, 'Flight 2 departure date').fill('2027-01-21')
+  await button(page, 'Find flights').click()
+  await expect(page.getByRole('alert')).toContainText('before the previous arrival')
+  await expect(button(page, 'Add flights to trip')).toBeDisabled()
+  await context.setOffline(true)
+  await field(page, 'Flight 2 departure date').fill('2027-01-22')
+  await button(page, 'Find flights').click()
+  await expect(button(page, 'Add flights to trip')).toBeEnabled()
+  await expect(page.locator('.sequence-row .pause')).toContainText('in FRA')
+  await expect(page.locator('.sequence-row').first().locator('option:checked')).toContainText(
+    'JFK → FRA',
+  )
+  await expect(page.locator('.sequence-row').last().locator('option:checked')).toContainText(
+    'FRA → SIN',
+  )
+  await noOverflow(page)
+  await button(page, 'Add flights to trip').click()
+  await expect(page.locator('.leg-edit')).toHaveCount(2)
+  await computed(page)
+  await expect(page.locator('.timeline')).toContainText('Depart JFK')
+  await expect(page.locator('.timeline')).toContainText('Arrive SIN')
+  await expect(page.locator('.tl-wait')).toHaveCount(1)
+  await noOverflow(page)
+})
+
+test('Multi-city accepts missing clocks and keeps the original offline trip after a delay', async ({
+  page,
+  context,
+}) => {
+  await today(page)
+  await context.setOffline(true)
+  await tab(page, 'Trip planner').click()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button(page, 'Multi-city').click()
+  await field(page, 'Flight 1 departure date').fill('2027-01-21')
+  await field(page, 'Flight 1 number').fill('BA117')
+  await field(page, 'Flight 2 number').fill('LH401')
+  await button(page, 'Find flights').click()
+  for (const [label, time, end] of [
+    ['BA117', '08:10', '13:25'],
+    ['LH401', '15:20', '06:55'],
+  ]) {
+    await expect(page.getByRole('dialog')).toContainText('Enter details for ' + label)
+    await field(page, 'Takeoff time').fill(time)
+    await field(page, 'Landing time').fill(end)
+    await button(page, 'Use these details').click()
+  }
+  await expect(page.locator('.sequence-row .pause')).toContainText('1h 55m in JFK')
+  await button(page, 'Edit flight 2 times').click()
+  await page.getByRole('dialog').getByLabel('Departure time', { exact: true }).fill('15:25')
+  await button(page, 'Update leg').click()
+  await expect(page.locator('.sequence-row .pause')).toContainText('2h in JFK')
+  await button(page, 'Add flights to trip').click()
+  await computed(page)
+  await button(page, 'Save offline').click()
+  await page.getByLabel('Trip name').fill('Via JFK')
+  await button(page, 'Save trip').click()
+  await expect(page.locator('.saved-button')).toBeVisible()
+  await page.reload()
+  const original = await page.locator('.timeline').innerText()
+  await button(page, 'Adjust times').click()
+  for (let i = 0; i < 3; i++) await button(page, '+60 min').click()
+  await expect(button(page, 'Recalculate trip')).toBeDisabled()
+  await expect(page.getByRole('alert')).toContainText('next leg would depart before you arrive')
+  await page.getByText('Move later legs too', { exact: true }).click()
+  await button(page, 'Recalculate trip').click()
+  await expect(button(page, 'Update trip')).toBeVisible()
+  await expect(page.locator('.tl-entry').first()).toContainText('11:10')
+  await expect(page.locator('.tl-wait')).toContainText('2h layover')
+  await noOverflow(page)
+  await tab(page, 'Saved trips').click()
+  await page.getByText('Via JFK', { exact: true }).click()
+  expect(await page.locator('.timeline').innerText()).toEqual(original)
 })

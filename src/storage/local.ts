@@ -156,10 +156,32 @@ export function parseJourney(text: string) {
       )
         throw new Error('Invalid leg or place in the saved journey.')
       const e = l.evidence
+      const timing = l.timing
+      if (
+        timing &&
+        (![timing.call, timing.firstDate, timing.lastDate].every((v) => typeof v === 'string') ||
+          !['dated', 'recent', 'seasonal', 'earlier-coverage'].includes(timing.kind) ||
+          (timing.departureSpread != null && !Number.isFinite(timing.departureSpread)) ||
+          ![
+            timing.n,
+            timing.excluded,
+            timing.departure,
+            timing.durationMinutes,
+            timing.minMinutes,
+            timing.maxMinutes,
+          ].every(Number.isFinite) ||
+          !Number.isFinite(new Date(timing.departure).getTime()))
+      )
+        throw new Error('Invalid historical flight times.')
       if (
         e &&
         (!Array.isArray(e.observations) ||
           !e.observations.every((v) => typeof v === 'string') ||
+          (e.donorDates != null &&
+            (!Array.isArray(e.donorDates) || !e.donorDates.every((v) => typeof v === 'string'))) ||
+          (e.borrowedMinutes != null && !Number.isFinite(e.borrowedMinutes)) ||
+          (e.modelledMinutes != null && !Number.isFinite(e.modelledMinutes)) ||
+          (e.departureSpread != null && !Number.isFinite(e.departureSpread)) ||
           typeof e.callsign !== 'string' ||
           typeof e.date !== 'string' ||
           !['adsb.aero', 'adsb.lol'].includes(e.archive) ||

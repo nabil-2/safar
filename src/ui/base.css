@@ -17,7 +17,7 @@
   --bg: #f6f7f4;
   --surface: #fff;
   --ink: #192f32;
-  --muted: #647476;
+  --muted: #5b6d6e;
   --soft: #f4f7f5;
   --line: #e2e8e4;
   --soft-line: #cdd8d3;
@@ -1183,4 +1183,77 @@ summary .arrow {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
+}
+
+.event-pin.grouped span {
+  width: 25px;
+  height: 25px;
+  background: #ffbf5b;
+  color: #233437;
+}
+.route-pin.grouped span::after {
+  content: '';
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  top: -4px;
+  right: -3px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #e39a28;
+}
+.map-shell.listing .map-actions,
+.map-shell.listing .leaflet-control-zoom {
+  visibility: hidden;
+}
+.map-stops {
+  position: absolute;
+  z-index: 501;
+  top: 10px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  max-height: calc(100% - 34px);
+  padding: 5px;
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  border-radius: 12px;
+  box-shadow: 0 2px 12px #16353144;
+  color: var(--ink);
+  background: var(--surface);
+}
+.map-stops.right {
+  right: 10px;
+  left: auto;
+}
+.map-stop-list {
+  align-self: stretch;
+  max-height: 235px;
+  overflow-y: auto;
+  min-width: 145px;
+  max-width: 214px;
+  overscroll-behavior: contain;
+}
+.map-stop-list > * {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  text-align: left;
+  line-height: 1.35;
+  gap: 2px;
+  width: 100%;
+  color: var(--ink);
+  padding: 7px 10px;
+  font-size: 14px;
+  border-radius: 8px;
+}
+.map-stop-list button:hover {
+  background: var(--tint);
+}
+.map-stop-list small {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
 }

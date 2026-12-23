@@ -12,13 +12,17 @@ import { Modal, Notice, useOnline, Wait } from './common'
 export interface OfflineState {
   ready?: boolean
   unsupported?: boolean
-  loading?: boolean
+  loading?: '' | 'download' | 'download-times'
   count?: number
   total?: number
   bytes?: number
+  timingCount?: number
+  timingTotal?: number
+  timingBytes?: number
   error?: string
 }
-type Command = 'status' | 'download' | 'stop' | 'remove' | 'repair'
+type Command =
+  'status' | 'download' | 'stop' | 'remove' | 'repair' | 'download-times' | 'remove-times'
 interface InstallPrompt extends Event {
   prompt: () => Promise<void>
 }
@@ -26,10 +30,12 @@ interface InstallPrompt extends Event {
 export function useOffline() {
   const [state, set] = useState<OfflineState>({})
   const [install, setInstall] = useState<InstallPrompt>()
+  const [update, setUpdate] = useState<ServiceWorker>()
   function command(type: Command) {
     const sw = navigator.serviceWorker?.controller
     if (!sw) return
-    if (type === 'download') set((s) => ({ ...s, loading: true, error: undefined }))
+    if (type === 'download' || type === 'download-times')
+      set((s) => ({ ...s, loading: type, error: undefined }))
     if (type === 'repair') set({})
     const channel = new MessageChannel()
     channel.port1.onmessage = (e) => set((s) => ({ ...s, ...e.data }))
@@ -46,11 +52,31 @@ export function useOffline() {
     if (import.meta.env.DEV || !('serviceWorker' in navigator)) {
       set({ ready: false, unsupported: true })
     } else {
+      let registration: ServiceWorkerRegistration | undefined
+      let active = true
+      const detect = () => {
+        const worker = registration?.installing ?? registration?.waiting
+        if (!worker) return
+        const change = () => {
+          if (!active) return
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) setUpdate(worker)
+          if (worker.state === 'activated' || worker.state === 'redundant') {
+            setUpdate(undefined)
+            worker.removeEventListener('statechange', change)
+          }
+        }
+        worker.addEventListener('statechange', change)
+        change()
+      }
       const status = () => command('status')
       navigator.serviceWorker.addEventListener('controllerchange', status)
       navigator.serviceWorker
         .register('./sw.js', { updateViaCache: 'none' })
-        .then(() => {
+        .then((r) => {
+          if (!active) return
+          registration = r
+          r.addEventListener('updatefound', detect)
+          detect()
           void navigator.serviceWorker.ready.then(status)
         })
         .catch(() => {
@@ -69,6 +95,8 @@ export function useOffline() {
       }, 55000)
       status()
       return () => {
+        active = false
+        registration?.removeEventListener('updatefound', detect)
         clearTimeout(check)
         navigator.serviceWorker.removeEventListener('controllerchange', status)
         window.removeEventListener('beforeinstallprompt', capture)
@@ -83,6 +111,15 @@ export function useOffline() {
   return {
     state,
     command,
+    update: update
+      ? () => {
+          if (update.state !== 'installed') return
+          navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), {
+            once: true,
+          })
+          update.postMessage('activate')
+        }
+      : undefined,
     install: install
       ? () => {
           void install.prompt()
@@ -106,15 +143,17 @@ export function OfflineBadge({ control, onClick }: { control: Control; onClick: 
           : CloudOff
   const status = loading
     ? 'Downloading'
-    : !online
-      ? 'Offline'
-      : ready
-        ? 'Offline ready'
-        : unsupported
-          ? 'Online'
-          : ready === false
-            ? 'Offline setup'
-            : 'Preparing offline'
+    : control.update
+      ? 'Update ready'
+      : !online
+        ? 'Offline'
+        : ready
+          ? 'Offline ready'
+          : unsupported
+            ? 'Online'
+            : ready === false
+              ? 'Offline setup'
+              : 'Preparing offline'
   return (
     <button
       className={'offline-badge' + (ready ? ' is-ready' : '')}
@@ -133,7 +172,31 @@ export function OfflineDialog({ control, onClose }: { control: Control; onClose:
   useEffect(() => {
     command('status')
   }, [])
-  const { count = 0, total = 0, bytes = 0, loading, ready, error } = state
+  const { loading, ready, error } = state
+  const packs = [
+    {
+      title: 'Flight tracks',
+      name: 'tracks',
+      description:
+        '417,660 flights with positions and altitudes from 13–19 July and 16–22 Dec 2026. Other dates can use those paths as estimates.',
+      download: 'download',
+      clear: 'remove',
+      count: state.count ?? 0,
+      total: state.total ?? 0,
+      bytes: state.bytes ?? 0,
+    },
+    {
+      title: 'Flight times',
+      name: 'times',
+      description:
+        'Historical departures and durations from Jan 2024 to Sep 2026. Adds seasonal estimates, including overnight services.',
+      download: 'download-times',
+      clear: 'remove-times',
+      count: state.timingCount ?? 0,
+      total: state.timingTotal ?? 0,
+      bytes: state.timingBytes ?? 0,
+    },
+  ] as const
   return (
     <Modal
       title="Offline access"
@@ -141,6 +204,23 @@ export function OfflineDialog({ control, onClose }: { control: Control; onClose:
       subtitle={online ? 'Connected to the internet' : 'Your device is offline'}
     >
       <div className="form-stack">
+        {control.update && (
+          <div className="subpanel stack-sm">
+            <h3>A Safar update is ready</h3>
+            <p>
+              Save your trip before reloading. The update also takes effect when you close all Safar
+              tabs.
+            </p>
+            <button
+              type="button"
+              className="secondary"
+              disabled={!!loading}
+              onClick={control.update}
+            >
+              Update and reload
+            </button>
+          </div>
+        )}
         {ready ? (
           <Notice kind="good">
             The calculator, map overview, airport and city indexes, and global terrain are stored on
@@ -188,45 +268,53 @@ export function OfflineDialog({ control, onClose }: { control: Control; onClose:
             Retry setup
           </button>
         )}
-        {total > 0 && (
-          <div className="subpanel stack-sm">
-            <h3>
-              <HardDrive size={17} /> Flight history
-            </h3>
-            <p>
-              The optional offline collection contains 190,185 flights from 16–22 Dec 2026. Other
-              dates can use those paths as estimates.
-            </p>
-            <progress value={count} max={total} />
-            <small>
-              {count === total ? 'All tracks downloaded' : count + ' of ' + total + ' files stored'}{' '}
-              · {(bytes / 1e6).toFixed(1)} MB total
-            </small>
-            <div className="btns">
-              {loading ? (
-                <button className="secondary" onClick={() => command('stop')}>
-                  Pause download
-                </button>
-              ) : (
-                count < total && (
-                  <button
-                    className="primary"
-                    disabled={!online}
-                    onClick={() => command('download')}
-                  >
-                    <Download size={15} />
-                    {count ? 'Resume' : 'Download all tracks'}
-                  </button>
-                )
-              )}
-              {!!count && !loading && (
-                <button className="text-btn" onClick={() => command('remove')}>
-                  Clear cached tracks
-                </button>
-              )}
-            </div>
-            <small>Saved trips are stored separately and stay on this device.</small>
-          </div>
+        {!!state.total && (
+          <p className="hint">
+            Both collections are optional. Searches download only the files they need. Each saved
+            trip includes its own route and times.
+          </p>
+        )}
+        {packs.map(
+          ({ count, total, bytes, download, name, title, description, clear }) =>
+            total > 0 && (
+              <div key={name} className="subpanel stack-sm">
+                <h3>
+                  <HardDrive size={17} /> {title}
+                </h3>
+                <p>{description}</p>
+                <progress aria-label={title} value={count} max={total} />
+                <small>
+                  {count === total
+                    ? 'All ' + name + ' downloaded'
+                    : count + ' of ' + total + ' files stored'}{' '}
+                  · {(bytes / 1e6).toFixed(1)} MB total
+                </small>
+                <div className="btns">
+                  {loading === download ? (
+                    <button className="secondary" onClick={() => command('stop')}>
+                      Pause download
+                    </button>
+                  ) : (
+                    count < total && (
+                      <button
+                        className="primary"
+                        disabled={!online || !!loading}
+                        onClick={() => command(download)}
+                      >
+                        <Download size={15} />
+                        {count ? 'Resume ' + name : 'Download all ' + name}
+                      </button>
+                    )
+                  )}
+                  {!!count && !loading && (
+                    <button className="text-btn" onClick={() => command(clear)}>
+                      Clear cached {name}
+                    </button>
+                  )}
+                </div>
+                <small>Saved trips are stored separately and stay on this device.</small>
+              </div>
+            ),
         )}
         {error && <Notice kind="bad">{error}</Notice>}
       </div>

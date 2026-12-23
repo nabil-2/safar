@@ -14,21 +14,26 @@ async function scan(dir) {
 await scan('dist')
 files.sort()
 const tracks = files.filter((f) => /^data\/flights\/\d+\.bin$/.test(f))
-const core = files.filter((f) => !tracks.includes(f) && !f.startsWith('screenshots/'))
+const summer = files.filter((f) => /^data\/flights\/07\/\d+\.bin$/.test(f))
+const times = files.filter((f) => /^data\/times\/\d+\.bin$/.test(f))
+const optional = new Set([...tracks, ...summer, ...times])
+const core = files.filter((f) => !optional.has(f) && !f.startsWith('screenshots/'))
 async function version(paths) {
   const hash = createHash('sha256')
   for (const name of paths) hash.update(name).update(await readFile('dist/' + name))
   return hash.digest('hex').slice(0, 16)
 }
-const bytes = (await Promise.all(tracks.map((f) => stat('dist/' + f)))).reduce(
-  (acc, file) => acc + file.size,
-  0,
-)
+const size = async (list) =>
+  (await Promise.all(list.map((f) => stat('dist/' + f)))).reduce((acc, file) => acc + file.size, 0)
 const manifest = {
   files: core,
-  tracks,
-  bytes,
+  tracks: [...tracks, ...summer],
+  bytes: await size([...tracks, ...summer]),
+  times,
+  timingBytes: await size(times),
+  timings: await version(times),
   archive: await version(tracks),
+  summer: await version(summer),
   revision: await version([...core, 'sw.js']),
 }
 const script = await readFile('dist/sw.js', 'utf8')
@@ -39,6 +44,8 @@ console.log(
   manifest.revision,
   core.length,
   'assets +',
-  tracks.length,
-  'optional history files',
+  tracks.length + summer.length,
+  'track files +',
+  times.length,
+  'timing files',
 )

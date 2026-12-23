@@ -1,11 +1,17 @@
 """Condense daily adsb.lol readsb archives into public airline route samples.
 
 Run from repository root after tools/data.py. Requires Python 3.9+, scipy and
-orjson. Pass the split tar parts (.aa .ab) in order on standard input.
-No aircraft registrations, identifiers or private flight paths are output.
+orjson. Pass all split tar parts in order on standard input. For consecutive
+dates use --stage and --join to recover overnight tracks. Intermediate
+fragments belong in a private scratch directory. The published files contain
+only airline callsigns, airports, times and paths.
 """
 from collections import Counter
 import gzip
+import hashlib
+import struct
+import os
+from functools import partial
 from math import sin, cos, radians, dist
 from multiprocessing import Pool
 from pathlib import Path
@@ -36,7 +42,7 @@ def airport(point):
     return airports[i][0]
 
 
-def condense(trace, epoch):
+def condense(trace, epoch, fragments=False):
     calls = Counter((p[8] or {}).get("flight", "").strip() for p in trace if p[8])
     calls.pop("", None)
     if not calls:
@@ -64,17 +70,18 @@ def condense(trace, epoch):
                     dist(xyz(*p[1:3]), xyz(*path[-1][1:3])) > .42*dt+1):
                 continue
         path.append((t, p[1], p[2], alt))
-    if len(path) < 15:
+    if len(path) < (6 if fragments else 15):
         return
     start, end = path[0], path[-1]
     duration = end[0] - start[0]
-    if not 600 < duration < 72000:
+    if not (20 if fragments else 600) < duration < 72000:
         return
     a, b = airport(start), airport(end)
-    if not a or not b or a == b:
-        return
-    km = dist(xyz(*start[1:3]), xyz(*end[1:3]))
-    if km < 30 or km / duration < .055 or km / duration > .36:
+    if a and b:
+        km = dist(xyz(*start[1:3]), xyz(*end[1:3]))
+        if a == b or duration <= 600 or km < 30 or km / duration < .055 or km / duration > .36:
+            return
+    elif not fragments or (not a and start[3] < 1800) or (not b and end[3] < 1800):
         return
     # Retain actual observations, endpoints of long gaps and extra detail in
     # climb/descent. Negative time deltas start a new coverage segment.
@@ -90,11 +97,11 @@ def condense(trace, epoch):
         track.extend([(cur[0]-last[0])*(-1 if gap else 1), cur[1]-last[1],
                       cur[2]-last[2], cur[3]-last[3]])
         last = cur
-    if len(track) >= 48:
+    if len(track) >= (8 if fragments and not (a and b) else 48):
         return [[call, a, b, start[0], duration], track]
 
 
-def parse(blob):
+def parse(blob, seed=None):
     record = json.loads(gzip.decompress(blob))
     # Retain public airline services on common transport aircraft. Exclude
     # business aircraft even if an operator happens to have an IATA code.
@@ -113,7 +120,17 @@ def parse(blob):
             leg.append(p)
     if leg:
         legs.append(leg)
-    return [result for rows in legs if (result := condense(rows, record["timestamp"]))]
+    results = [v for rows in legs if (v := condense(rows, record["timestamp"], seed is not None))]
+    if seed is None:
+        return results
+    address = record.get("icao") or ""
+    key = None
+    if re.fullmatch('[a-fA-F0-9]{6}', address) and address.lower() not in ('000000','ffffff'):
+        # A temporary, per-run key allows joining overnight observations.
+        # Only incomplete fragments need that key. Discard it on publication.
+        key = hashlib.blake2b(address.lower().encode(), key=seed, digest_size=16).hexdigest()
+    return [['' if item[0][1] and item[0][2] else key, item] for item in results
+            if (item[0][1] and item[0][2]) or key]
 
 
 def blobs():
@@ -125,27 +142,109 @@ def blobs():
                 print(i, "entries read", file=sys.stderr)
 
 
-def extract(target):
+def extract(target, fragments=False):
+    seed = os.environ.get('SAFAR_EXTRACT_SEED','').encode() if fragments else None
+    if fragments and not 16 <= len(seed) <= 64:
+        raise ValueError('Set SAFAR_EXTRACT_SEED to one private 16–64 byte random value for this run')
     records = []
     with Pool(5) as pool:
-        for batch in pool.imap_unordered(parse, blobs(), chunksize=40):
+        for batch in pool.imap_unordered(partial(parse,seed=seed), blobs(), chunksize=40):
             records.extend(batch)
-    records.sort()
     if not records:
         raise ValueError("No matching traces")
-    print("Found", len(records), "flights across", len(set((a, b) for (_, a, b, _, _), _ in records)), "pairs")
+    if fragments:
+        records.sort(key=lambda r:(r[0],r[1][0][3]))
+        print("Found",len(records),"complete or partial tracks")
+    else:
+        records.sort()
+        print("Found", len(records), "flights across", len(set((a, b) for (_, a, b, _, _), _ in records)), "pairs")
     target.write_bytes(gzip.compress(json.dumps(records), compresslevel=3, mtime=0))
 
 
-def publish(paths):
-    out = folder / "flights"
-    out.mkdir(exist_ok=True)
+def endpoints(track):
+    head, data = track
+    a = data[1:4]
+    b = [sum(data[i::4]) for i in [1,2,3]]
+    return head[3],head[3]+head[4],a,b
+
+
+def separation(a,b):
+    return dist(xyz(a[0]/1000,a[1]/1000),xyz(b[0]/1000,b[1]/1000))
+
+
+def join_fragments(left,right):
+    """Test consecutive airborne fragments from the same transponder."""
+    first, a = left
+    second, b = right
+    if first[0] != second[0] or first[2] or second[1] or not first[1]:
+        return None
+    dep, end, o, last = endpoints(left)
+    start, arr, nxt, terminal = endpoints(right)
+    gap = start - end
+    duration = arr - dep
+    if not 0 < gap <= 36000 or duration >= 72000 or first[1] == second[2]:
+        return None
+    km = separation(last,nxt)
+    if (min(last[2],nxt[2]) < 1800 or abs(nxt[2]-last[2]) > 180+32*gap or
+            km < .106*gap-10 or km > .375*gap+1):
+        return None
+    if second[2]:
+        direct = separation(o,terminal)
+        if duration < 600 or direct < 30 or not .055 <= direct/duration <= .36:
+            return None
+    # Shift the first absolute fix of the next trace into the difference
+    # coordinate system of the first one. Flag the unobserved interval.
+    jump = [-gap if gap > 120 else gap] + [nxt[i]-last[i] for i in range(3)]
+    return [[first[0], first[1], second[2], dep, duration], a + jump + b[4:]]
+
+
+def join(paths,target):
+    pending = {}
+    finished = []
+    stitched = 0
+    for path in sorted(paths):
+        for key,track in json.loads(gzip.decompress(path.read_bytes())):
+            if not key:
+                finished.append(track)
+                continue
+            if track[0][1]:
+                pending[key] = track
+                continue
+            prior = pending.pop(key,None)
+            if prior is None:
+                continue
+            merged = join_fragments(prior,track)
+            if not merged:
+                continue
+            if not merged[0][2]:
+                pending[key] = merged
+            elif len(merged[1]) >= 48:
+                stitched += 1
+                finished.append(merged)
+    finished.sort()
+    print(len(finished), "flights, including", stitched,"joined flights")
+    target.write_bytes(gzip.compress(json.dumps(finished), compresslevel=3, mtime=0))
+
+
+def encode_index(headers):
+    # 8 byte callsign, two IATA codes, UTC seconds and duration in seconds.
+    pack = struct.Struct('>8s3s3sII').pack
+    data = bytearray(b'SFR1')
+    for call, origin, destination, start, duration in headers:
+        data.extend(pack(call.encode('ascii'), origin.encode('ascii'),
+                         destination.encode('ascii'), start, duration))
+    return gzip.compress(data, compresslevel=8, mtime=0)
+
+
+def publish(paths,output=None):
+    out = output or folder / "flights"
+    out.mkdir(exist_ok=True,parents=True)
     records = sorted(item for path in paths for item in json.loads(gzip.decompress(path.read_bytes())))
     print("Publishing", len(records), "flights across", len(set((a, b) for (_, a, b, _, _), _ in records)), "pairs")
     # Keep index separate so browsing flights requires only a small download.
     def write(name, rows):
         (out / (name+".bin")).write_bytes(gzip.compress(json.dumps(rows), compresslevel=8, mtime=0))
-    write("index", [index for index, _ in records])
+    (out / 'index.bin').write_bytes(encode_index(index for index, _ in records))
     for i in range(0, len(records), 512):
         write(str(i//512), [track for _, track in records[i:i+512]])
 
@@ -154,9 +253,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--extract", type=Path, help="compact one tar stream")
+    mode.add_argument("--stage", type=Path, help="compact one day including partial flights, for --join")
+    mode.add_argument("--join", type=Path, nargs="+", help="merge staged days in lexical order")
     mode.add_argument("--publish", type=Path, nargs="+", help="combine extracted files")
+    parser.add_argument("--output",type=Path,help="target file for --join or directory for --publish")
     args = parser.parse_args()
     if args.extract:
         extract(args.extract)
+    elif args.stage:
+        extract(args.stage, True)
+    elif args.join:
+        if not args.output:
+            parser.error("--join needs an output filename")
+        join(args.join,args.output)
     else:
-        publish(args.publish)
+        publish(args.publish,args.output)

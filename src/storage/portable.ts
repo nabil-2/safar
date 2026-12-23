@@ -6,6 +6,7 @@ import { atZone, localNoon, trackDescription } from '../travel/presentation'
 import { clock, dateLabel, duration, zoneLabel, dayDifference, localDate } from '../geo/time'
 import { coordinateText, qibla, headingLabel } from '../geo/geometry'
 import { clamp } from '../astro/math'
+import { relativeQibla, travelCourse } from '../travel/course'
 
 const byId = (id: string) => document.getElementById(id)!
 const data = JSON.parse(byId('data').textContent!) as {
@@ -25,6 +26,7 @@ function change(t: number) {
   const zone = atZone(point, leg)
   const times = schedule(point, localNoon(point, zone), j.rules)
   const bearing = qibla(point).degrees
+  const relative = relativeQibla(bearing, travelCourse(leg, t))
   byId('progress').textContent = duration(t - start) + ' of ' + duration(end - start)
   byId('position').textContent = trackDescription(leg) + ' · ' + coordinateText(point, 4)
   byId('local').textContent =
@@ -45,7 +47,12 @@ function change(t: number) {
   byId('qibla').textContent =
     bearing == null
       ? 'Qibla undefined'
-      : 'Qibla ' + (Math.round(bearing) % 360) + '° ' + headingLabel(bearing) + ' from true north'
+      : 'Qibla ' +
+        (Math.round(bearing) % 360) +
+        '° ' +
+        headingLabel(bearing) +
+        ' from true north' +
+        (relative ? ' · Planned course · ' + relative : '')
   const table = byId('day')
   table.replaceChildren()
   for (const key of mainKeys) {

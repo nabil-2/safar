@@ -1,0 +1,266 @@
+{
+  "tracks": {
+    "v2026.07.13-planes-readsb-prod-0": [
+      [
+        "v2026.07.13-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:4a5882457a561c630202b3fe191b99257660b8447a42038e3a15779609686b73"
+      ],
+      [
+        "v2026.07.13-planes-readsb-prod-0.tar.ab",
+        1963969024,
+        "sha256:b67bfcfffd4f0ce4289327325374420b9ed85167bb177b8d6188eab52be9e4b5"
+      ]
+    ],
+    "v2026.07.14-planes-readsb-prod-0": [
+      [
+        "v2026.07.14-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:2174d0166f1bfd34b0acc2d837d24c714f6e3935ca550215b85e76a67b16f8e5"
+      ],
+      [
+        "v2026.07.14-planes-readsb-prod-0.tar.ab",
+        1993483776,
+        "sha256:324e6b8a2b186bd35637a5b3fec1a3e2c41001a5be7990cc6edcfd1c13c9f584"
+      ]
+    ],
+    "v2026.07.15-planes-readsb-prod-0": [
+      [
+        "v2026.07.15-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:be1d52853ed499ae34f3b584541d81a3491cc5844d7e5683bd0687f2a76b5b0f"
+      ],
+      [
+        "v2026.07.15-planes-readsb-prod-0.tar.ab",
+        2000000000,
+        "sha256:bdefd059e693d9b8aebe2b714fe5c0f0730018e658a464476b7a5ab95578d2e2"
+      ],
+      [
+        "v2026.07.15-planes-readsb-prod-0.tar.ac",
+        111694848,
+        "sha256:e9f0f8bb804a76c82f8a13bafd2356e2c811972e4abcccf78be7499b6b855457"
+      ]
+    ],
+    "v2026.07.16-planes-readsb-prod-0": [
+      [
+        "v2026.07.16-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:b76f364b6fcc77a0b7f577c59298855d89f88dd0ebda86977c19e541cf3359cb"
+      ],
+      [
+        "v2026.07.16-planes-readsb-prod-0.tar.ab",
+        2000000000,
+        "sha256:2caad76c5f5cd4ba9cf6c5d8f4d772e5c8ddbaf3de43ed9c9db5299f6f61c184"
+      ],
+      [
+        "v2026.07.16-planes-readsb-prod-0.tar.ac",
+        98224640,
+        "sha256:039014aab2be53198ade8b830d1188523af87c122d41d9d532b8bb5f0cbd3c12"
+      ]
+    ],
+    "v2026.07.17-planes-readsb-prod-0": [
+      [
+        "v2026.07.17-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:a49745acec50788b1d4f00875f9022a7ddbbfa12edca925bd3b1cf739a4ac16f"
+      ],
+      [
+        "v2026.07.17-planes-readsb-prod-0.tar.ab",
+        2000000000,
+        "sha256:dd724805bfc40c89bfa90978d4720fb0e29a308f0e847b9a702ef9f882afbdad"
+      ],
+      [
+        "v2026.07.17-planes-readsb-prod-0.tar.ac",
+        42172416,
+        "sha256:2f862d23f46b866405f4d53be7ebf0dcf8f5b5d9de30c1241a579a47d38cb20e"
+      ]
+    ],
+    "v2026.07.18-planes-readsb-prod-0": [
+      [
+        "v2026.07.18-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:bc7996a955f01fd93486ae46405b58e1f7b2400aef414db3da2a415399016afc"
+      ],
+      [
+        "v2026.07.18-planes-readsb-prod-0.tar.ab",
+        1635431424,
+        "sha256:c74f0d2c503dd3a945e3b8954815f416fd38dd12c242e13a2182db21b874960a"
+      ]
+    ],
+    "v2026.07.19-planes-readsb-prod-0": [
+      [
+        "v2026.07.19-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:51a35bca162861850c5fbd9690afb1396411b0ba6ddbe20b7ff9c25f702cc921"
+      ],
+      [
+        "v2026.07.19-planes-readsb-prod-0.tar.ab",
+        1688538112,
+        "sha256:9a342e12ff89a75937d630a79fa565032a9df97ad35fe5511f35d4a34f61f538"
+      ]
+    ],
+    "v2026.12.16-planes-readsb-prod-0": [
+      [
+        "v2026.12.16-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:aa6527fa1986ed629c359b66fea7da7bdceee375f584dfc8d08537ab86e886df"
+      ],
+      [
+        "v2026.12.16-planes-readsb-prod-0.tar.ab",
+        1658347008,
+        "sha256:37306f2308fa235e4c0cfdcb1f643822f0f0fc00bb077be2f272eb71e1076d69"
+      ]
+    ],
+    "v2026.12.17-planes-readsb-prod-0": [
+      [
+        "v2026.12.17-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:bdb9ba22c9fda73ad24bba1960f73f37e39e14cdff54273df526e266f639235f"
+      ],
+      [
+        "v2026.12.17-planes-readsb-prod-0.tar.ab",
+        1795493376,
+        "sha256:ba59c8ef42af7a1305f3f2d3b7547518fb8c906bd10fbe148b9f8a4a86c77a9d"
+      ]
+    ],
+    "v2026.12.18-planes-readsb-prod-0": [
+      [
+        "v2026.12.18-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:33da2adc26c4024a4c21c6a25ec8dddce431baf2dafa02cdec0927f6c7a3c6f6"
+      ],
+      [
+        "v2026.12.18-planes-readsb-prod-0.tar.ab",
+        999751680,
+        "sha256:ad4803e04661516180d6a8697db22e060947a64a69c8c0a362ea3c8fd3b718d3"
+      ]
+    ],
+    "v2026.12.19-planes-readsb-prod-0": [
+      [
+        "v2026.12.19-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:502b03872dcf119e30e1a17753e443f72784f7c73b34e5b1ad4674c8612d9828"
+      ],
+      [
+        "v2026.12.19-planes-readsb-prod-0.tar.ab",
+        1590966272,
+        "sha256:658f12431f98374025455eefd82b99dc98b2bf7053c0de8aa81d43d3cb9cb935"
+      ]
+    ],
+    "v2026.12.20-planes-readsb-prod-0": [
+      [
+        "v2026.12.20-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:5a67466761919d755b0627b0588e4a7a96c76aa41441711ddb212b6fd6ffa696"
+      ],
+      [
+        "v2026.12.20-planes-readsb-prod-0.tar.ab",
+        1541895680,
+        "sha256:42b606adfd05233e01bc7428c25d057ec53db7db81831e249b5eb9a6840063a0"
+      ]
+    ],
+    "v2026.12.21-planes-readsb-prod-0": [
+      [
+        "v2026.12.21-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:df61e2a8996af98480a912b2e5fa7b13335b725539250134bd58dde59335e8cf"
+      ],
+      [
+        "v2026.12.21-planes-readsb-prod-0.tar.ab",
+        1459228672,
+        "sha256:aa35c49f3236ab9bdbbee4ebacd986c79506efe64b253f2c26a5cc6871448658"
+      ]
+    ],
+    "v2026.12.22-planes-readsb-prod-0": [
+      [
+        "v2026.12.22-planes-readsb-prod-0.tar.aa",
+        2000000000,
+        "sha256:f4a264d45067120d9d44719aeb7db8b0d2644c592175bdaf94f83c3a8be01c2d"
+      ],
+      [
+        "v2026.12.22-planes-readsb-prod-0.tar.ab",
+        1541805568,
+        "sha256:3545c234a0a3deb67ec14d9a5764a52b9335a4d10c61fd0ee056e7067432319f"
+      ]
+    ]
+  },
+  "times": {
+    "aircraft_flight_schedules_2026_quarter3": [
+      [
+        "2026_Q3_detailed_github.parquet",
+        1026954012,
+        "sha256:d7cf25ffb128b4ceade6a2b898e6901f829ebf8ac065985fcdaf1787ffa1d1c1"
+      ]
+    ],
+    "aircraft_flight_schedules_2026_quarter2": [
+      [
+        "2026_Q2_detailed_github.parquet",
+        911949077,
+        "sha256:2bef8bc41b9c5fc0708271859362a10d9a703a15ad57863e7e934bf3738226db"
+      ]
+    ],
+    "aircraft_flight_schedules_2026_quarter1": [
+      [
+        "2026_Q1_detailed_github.parquet",
+        840340093,
+        "sha256:12ec161c7f1739934053d743625bb48e86b3785c3fcb0549b0e08ae93b1199ce"
+      ]
+    ],
+    "aircraft_flight_schedules_2025_quarter4": [
+      [
+        "2025_Q4_detailed_github.parquet",
+        871154403,
+        "sha256:f540e9264292a0476b35302da2249d54c5f4833046258a0d75b7a979c7f884de"
+      ]
+    ],
+    "aircraft_flight_schedules_2025_quarter3": [
+      [
+        "2025_Q3_detailed_github.parquet",
+        970997726,
+        "sha256:aa9936affcd07b3ad60b7d166484e4fdf71b52eb4d4085e8b53401f8e3ff889b"
+      ]
+    ],
+    "aircraft_flight_schedules_2025_quarter2": [
+      [
+        "2025_Q2_detailed_github.parquet",
+        794652635,
+        "sha256:c3cf91d74a3be6d9b194142637486558d5649989bec9c984f9b238d5898e1213"
+      ]
+    ],
+    "aircraft_flight_schedules_2025_quarter1": [
+      [
+        "2025_Q1_detailed_github.parquet",
+        683450495,
+        "sha256:21e43b9982bb252c92a412cadba7f78af3658a36ac0b8380b8786644f50199bd"
+      ]
+    ],
+    "aircraft_flight_logs_2024_quarter4": [
+      [
+        "2024_Q4_github.parquet",
+        331728647,
+        null
+      ]
+    ],
+    "aircraft_flight_logs_2024_quarter3": [
+      [
+        "2024_Q3_github.parquet",
+        354257916,
+        null
+      ]
+    ],
+    "aircraft_flight_logs_2024_quarter2": [
+      [
+        "2024_Q2_github.parquet",
+        346178205,
+        null
+      ]
+    ],
+    "aircraft_flight_logs_2024_quarter1": [
+      [
+        "2024_Q1_github.parquet",
+        279807715,
+        null
+      ]
+    ]
+  }
+}

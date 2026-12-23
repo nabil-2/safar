@@ -360,7 +360,15 @@ export default function Trips(props: TripsProps) {
       </div>
       {detail ? (
         <JourneyView
-          key={detail.id + '-' + detail.savedAt}
+          key={
+            detail.id +
+            '-' +
+            detail.savedAt +
+            '-' +
+            firstTime(detail.legs) +
+            '-' +
+            lastTime(detail.legs)
+          }
           journey={detail}
           prefs={prefs}
           ready={ready}
@@ -370,6 +378,10 @@ export default function Trips(props: TripsProps) {
           onEdit={() => edit(detail)}
           onSettings={onSettings}
           onCalculate={() => solve({ ...asDraft(detail), rules: prefs.rules })}
+          onReschedule={(legs) => {
+            setRevision((v) => v + 1)
+            solve({ ...asDraft(detail), legs })
+          }}
           onSave={(j, copy) => void save(j, copy)}
           saving={saving}
           toast={toast}

@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { DAY, MIN, type Coordinate } from '../astro/math'
+import { relativeQibla } from '../travel/course'
 import {
   mainKeys,
   methods,
@@ -126,14 +127,17 @@ export function CompassCard({
   noon,
   zone,
   twelve,
+  course = null,
 }: {
   point: Coordinate
   noon: number
   zone: string
   twelve: boolean
+  course?: number | null
 }) {
   const [detail, show] = useState(false)
   const { km: dist, degrees } = qibla(point)
+  const relative = relativeQibla(degrees, course)
   const display =
     degrees == null ? 'Undefined' : (Math.round(degrees) % 360) + '° ' + headingLabel(degrees)
   const sunTime = useMemo(() => (detail ? alignment(point, noon) : null), [point, noon, detail])
@@ -146,7 +150,7 @@ export function CompassCard({
             {display}
             <ArrowUpRight size={17} />
           </strong>
-          <p>{km(dist)} to Makkah</p>
+          <p>{relative ?? km(dist) + ' to Makkah'}</p>
         </div>
         <CompassRose degrees={degrees} />
       </button>
@@ -162,6 +166,12 @@ export function CompassCard({
             <p>{km(dist)} to the Kaaba</p>
           </div>
           <div className="prose">
+            {relative && course != null && (
+              <p>
+                <b>{relative}</b> on a planned course of {Math.round(course) % 360}° true. This uses
+                the estimated direction along your route. Your seat or vehicle may face another way.
+              </p>
+            )}
             <p>
               This bearing is measured clockwise from true north. Orient the top of the dial toward
               true north. The dial does not follow your phone’s rotation.
