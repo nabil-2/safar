@@ -1,0 +1,351 @@
+@import './about.css';
+.downloads {
+  padding: 26px 0 46px;
+}
+.downloads a:not(.primary, .secondary) {
+  color: var(--accent-deep);
+  text-underline-offset: 3px;
+  font-weight: 630;
+}
+.download-hero {
+  isolation: isolate;
+  overflow: hidden;
+  color: #fff;
+  display: grid;
+  grid-template-columns: 1.04fr 1fr;
+  align-items: center;
+  gap: clamp(20px, 2.4vw, 40px);
+  padding: clamp(32px, 4.1vw, 58px);
+  border-radius: 27px;
+  background:
+    linear-gradient(90deg, #0b3436 12%, #123e40f5 41%, #1a414858 90%),
+    url('/art/viaduct.webp') center / cover,
+    #0b3436;
+}
+.download-copy {
+  max-width: 525px;
+}
+.download-hero .overline {
+  color: #ffd797;
+}
+.download-copy h1 {
+  font-size: clamp(42px, 4.9vw, 70px);
+  font-weight: 490;
+  margin: 22px 0 8px;
+  line-height: 1.06;
+}
+.download-copy > p {
+  font-size: 17px;
+  color: #edf4ef;
+  line-height: 1.56;
+  max-width: 46ch;
+}
+.packages {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-block: 34px 20px;
+}
+.package h2 {
+  font-size: clamp(24px, 2.1vw, 30px);
+  font-weight: 520;
+  white-space: nowrap;
+}
+.package p,
+.package small {
+  color: #d3e6e2;
+  font-size: 13px;
+}
+.package .primary {
+  display: flex;
+  gap: 9px;
+  min-height: 50px;
+  width: 100%;
+  margin: 14px 0 9px;
+  font-weight: 700;
+  font-size: 16px;
+  background: #ffebc5;
+  color: #113d39;
+  text-decoration: none;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.package:last-child .primary {
+  background: #eff8f5;
+}
+.package .primary:hover {
+  background: #fff;
+}
+.package svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.package small {
+  display: block;
+  text-align: center;
+}
+.download-copy .sign-note {
+  max-width: 59ch;
+  font-size: 14px;
+}
+.download-copy .sign-note a[href] {
+  color: #ffdea4;
+  white-space: nowrap;
+}
+.device-display {
+  position: relative;
+  aspect-ratio: 1.3;
+}
+.device-display img {
+  position: absolute;
+  height: auto;
+  background: #12282a;
+  border: clamp(6px, 0.7vw, 10px) solid #12282a;
+  box-shadow:
+    0 0 0 2px #b1b8b8,
+    0 20px 46px #0e242866;
+}
+.tablet-preview {
+  width: 99%;
+  top: 4%;
+  right: -3%;
+  border-radius: 18px;
+}
+.device-display .phone-preview {
+  width: 31%;
+  bottom: -7%;
+  left: -2%;
+  border-radius: 16% / 8%;
+  border-width: clamp(4px, 0.45vw, 7px);
+}
+.verify-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 26px;
+  padding: 18px 8px 20px;
+  color: var(--muted);
+  font-size: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.verify-row span:first-child {
+  margin-right: auto;
+}
+.install {
+  padding: clamp(30px, 4vw, 60px) 0 0;
+}
+.install h2 {
+  font-size: clamp(33px, 3.2vw, 46px);
+  margin: 12px 0 24px;
+}
+.install-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--gap);
+}
+.install-grid article {
+  padding: clamp(22px, 2.6vw, 36px);
+}
+.install-grid h3 {
+  font: 550 27px/1.2 var(--title);
+  letter-spacing: -0.025em;
+  margin-bottom: 12px;
+}
+.install-grid p,
+.install-grid li,
+.browser-row p,
+.transfer p {
+  line-height: 1.65;
+}
+.install-grid ol {
+  list-style: none;
+  padding: 0;
+  counter-reset: step;
+}
+.install-grid li {
+  counter-increment: step;
+  position: relative;
+  padding-left: 40px;
+  margin-bottom: 16px;
+}
+.install-grid li::before {
+  content: counter(step);
+  background: var(--tint);
+  font-size: 14px;
+  font-weight: 670;
+  color: var(--accent);
+  border-radius: 50%;
+  position: absolute;
+  left: 0;
+  top: -2px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+.install-grid p:last-child {
+  font-size: 14px;
+}
+.browser-row {
+  background: var(--tint);
+  border: 1px solid var(--tint-strong);
+  border-radius: var(--radius);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--gap);
+  padding: var(--pad);
+  margin: var(--gap) 0;
+}
+.browser-row p,
+.transfer p {
+  max-width: 76ch;
+  margin-top: 6px;
+}
+.browser-row a {
+  white-space: nowrap;
+  text-decoration: none;
+}
+.transfer {
+  padding: 20px 0 0;
+}
+@media (max-width: 1030px) {
+  .download-hero {
+    grid-template-columns: 1.22fr 1fr;
+  }
+  .packages {
+    gap: 14px;
+  }
+  .package .primary {
+    font-size: 14px;
+  }
+}
+@media (max-width: 880px) {
+  .download-hero {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 32px;
+  }
+  .download-copy {
+    max-width: 620px;
+  }
+  .download-copy > p {
+    max-width: 58ch;
+  }
+  .device-display {
+    width: 80%;
+    max-width: 500px;
+    aspect-ratio: 1.45;
+    margin-bottom: 22px;
+  }
+  .download-copy h1 {
+    font-size: clamp(39px, 8.5vw, 62px);
+  }
+  .package .primary {
+    font-size: 16px;
+  }
+  .download-hero {
+    background:
+      linear-gradient(180deg, #0b3436 8%, #0c3d3eed 53%, #123e406b 97%),
+      url('/art/viaduct.webp') 68% bottom/cover;
+  }
+}
+@media (max-width: 720px) {
+  .downloads {
+    padding: 16px 0 24px;
+  }
+  .download-hero {
+    padding: 26px 21px 24px;
+    border-radius: 20px;
+  }
+  .download-copy .overline {
+    font-size: 10px;
+  }
+  .download-copy > p {
+    font-size: 15px;
+  }
+  .download-copy .sign-note {
+    font-size: 13px;
+  }
+  .packages {
+    margin: 24px 0 15px;
+    gap: 10px;
+  }
+  .package .primary {
+    font-size: 14px;
+    min-height: 45px;
+    padding: 8px;
+    gap: 6px;
+    margin: 10px 0 8px;
+  }
+  .package h2 {
+    font-size: 22px;
+  }
+  .package p,
+  .package small {
+    font-size: 12px;
+  }
+  .package small {
+    text-align: left;
+  }
+  .device-display {
+    width: 93%;
+  }
+  .tablet-preview {
+    border-radius: 11px;
+  }
+  .verify-row {
+    font-size: 13px;
+    gap: 7px 18px;
+  }
+  .verify-row span:first-child {
+    width: 100%;
+  }
+  .install-grid {
+    grid-template-columns: 1fr;
+  }
+  .browser-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .site-footer {
+    padding-bottom: calc(20px + var(--safe));
+  }
+}
+@media (max-width: 439px) {
+  .package p {
+    min-height: 36px;
+    max-width: 12ch;
+  }
+  .package p + a {
+    margin-top: 5px;
+  }
+  .package:first-child p {
+    max-width: 14ch;
+  }
+  .package small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 376px) {
+  .packages {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .package p {
+    max-width: none !important;
+    min-height: auto;
+  }
+  .package h2 {
+    font-size: 23px;
+  }
+  .package p + a {
+    margin-top: 8px;
+  }
+  .package small {
+    text-align: center;
+  }
+}

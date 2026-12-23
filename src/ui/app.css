@@ -1,0 +1,4 @@
+/* Keep shared rules before their page overrides in the multi-page Vite build. */
+@import './base.css';
+@import './daily.css';
+@import './travel.css';

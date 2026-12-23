@@ -4,5 +4,8 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   base: './',
   plugins: [react()],
-  build: { target: 'es2022', rolldownOptions: { input: ['index.html', 'about.html'] } },
+  build: {
+    target: 'es2022',
+    rolldownOptions: { input: ['index.html', 'about.html', 'download.html'] },
+  },
 })

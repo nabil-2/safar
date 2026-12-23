@@ -1,3 +1,4 @@
+@import './base.css';
 .intro-bar,
 .intro-bar nav,
 .intro-links,
@@ -363,5 +364,43 @@
   }
   .site-footer {
     padding-bottom: calc(20px + var(--safe));
+  }
+}
+
+.intro-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.intro-actions .app-cta {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 47px;
+  padding-inline: 18px;
+  border-radius: 12px;
+  color: white;
+  border: 1px solid #ffffff99;
+  background: #0c3038aa;
+}
+.intro-actions .app-cta:hover {
+  background: #0c3038e6;
+  text-decoration: none;
+}
+@media (max-width: 500px) {
+  .intro-actions {
+    gap: 8px;
+  }
+  .intro-actions :is(.primary, .app-cta) {
+    font-size: 13px;
+    padding-inline: 12px;
+    gap: 5px;
+  }
+}
+@media (max-width: 360px) {
+  .intro-actions :is(.primary, .app-cta) {
+    width: 100%;
+    justify-content: center;
   }
 }

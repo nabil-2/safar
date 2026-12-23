@@ -207,6 +207,15 @@ export function OfflineDialog({ control, onClose }: { control: Control; onClose:
       subtitle={online ? 'Connected to the internet' : 'Your device is offline'}
     >
       <div className="form-stack">
+        {!installed && (
+          <a className="subpanel app-link" href="./download.html">
+            <Download size={21} />
+            <span>
+              <strong>Download the mobile app</strong>
+              <small>Android APK · iPhone and iPad IPA</small>
+            </span>
+          </a>
+        )}
         {control.update && (
           <div className="subpanel stack-sm">
             <h3>A Safar update is ready</h3>

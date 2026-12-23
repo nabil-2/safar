@@ -6,6 +6,7 @@ import {
   Bookmark,
   CircleHelp,
   Clock3,
+  Download,
   Moon,
   Route,
   Settings2,
@@ -19,9 +20,7 @@ import { Today } from './ui/Today'
 import { Logo, Wait } from './ui/common'
 import { OfflineBadge, OfflineDialog, useOffline } from './ui/Offline'
 import type { SettingsTab } from './ui/Settings'
-import './ui/base.css'
-import './ui/daily.css'
-import './ui/travel.css'
+import './ui/app.css'
 
 const LocationDialog = lazy(() =>
   import('./ui/Location').then((m) => ({ default: m.LocationDialog })),
@@ -132,6 +131,15 @@ function App() {
             })}
           </nav>
           <div className="tools">
+            {!installed && (
+              <a
+                className="get-app"
+                href="./download.html"
+                aria-label="Get app for Android, iPhone and iPad"
+              >
+                <Download size={16} /> <span>Get app</span>
+              </a>
+            )}
             <OfflineBadge control={control} onClick={() => setAccess(true)} />
             <i />
             {installed && loaded && (
@@ -226,6 +234,7 @@ function App() {
       )}
       <footer className="wrap site-footer">
         <span>Calculated on this device</span>
+        {!installed && <a href="./download.html">App downloads</a>}
         <a href={installed ? 'https://nabil-2.github.io/safar/about.html' : './about.html'}>
           <CircleHelp size={15} />
           About Safar

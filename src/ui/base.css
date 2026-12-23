@@ -1319,3 +1319,60 @@ summary .arrow {
     padding-bottom: calc(24px + var(--safe));
   }
 }
+
+.get-app,
+.app-link {
+  display: inline-flex;
+  align-items: center;
+  font-weight: 630;
+  color: var(--accent);
+  text-decoration: none;
+  gap: 7px;
+}
+.get-app {
+  justify-content: center;
+  padding-inline: 12px;
+  min-height: 38px;
+  font-size: 13px;
+  white-space: nowrap;
+  border-radius: 20px;
+}
+.app-link {
+  gap: 14px;
+}
+.app-link small {
+  display: block;
+  font-weight: 500;
+  margin-top: 3px;
+}
+.get-app:hover,
+.app-link:hover {
+  background: var(--tint);
+}
+@media (max-width: 420px) {
+  .get-app {
+    padding-inline: 5px;
+    gap: 4px;
+  }
+}
+@media (min-width: 721px) and (max-width: 1130px), (max-width: 364px) {
+  .get-app {
+    width: 36px;
+    padding: 0;
+  }
+  .get-app span {
+    display: none;
+  }
+  .get-app svg {
+    width: 20px;
+    height: 20px;
+  }
+}
+@media (max-width: 355px) {
+  .tools i {
+    display: none;
+  }
+  :root[data-device] .header-inner button.icon-btn {
+    width: 37px;
+  }
+}
