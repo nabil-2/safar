@@ -1,5 +1,6 @@
 import type { Journey, Leg, Crossing } from '../travel/types'
 import { comparisonPaths } from '../travel/comparison'
+import { journeyGPX } from '../travel/gpx'
 import { clock, localDate, zoneLabel } from '../geo/time'
 import { displayTime, schedule } from '../astro/schedule'
 import { primaryEvent, localNoon, atZone } from '../travel/presentation'
@@ -9,7 +10,7 @@ import { MIN } from '../astro/math'
 import { where, firstTime, lastTime } from '../travel/path'
 import type { Prefs } from './local'
 
-export type DownloadKind = 'html' | 'json' | 'csv' | 'track' | 'ics' | 'points'
+export type DownloadKind = 'html' | 'json' | 'csv' | 'track' | 'ics' | 'points' | 'gpx'
 function cell(x: string | number) {
   if (typeof x === 'number') return String(x)
   const value = /^[\s]*[=@+\-]/.test(x) ? "'" + x : x
@@ -246,6 +247,9 @@ export async function download(
   } else if (kind === 'ics') {
     body = calendar(j)
     type = 'text/calendar'
+  } else if (kind === 'gpx') {
+    body = journeyGPX(j)
+    type = 'application/gpx+xml'
   } else if (kind === 'json') {
     body = JSON.stringify(j)
     type = 'application/json'

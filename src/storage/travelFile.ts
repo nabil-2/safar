@@ -1,7 +1,7 @@
 import { highRules, methods, names, schools } from '../astro/rules'
 import { isEstimate } from '../astro/schedule'
-import { coordinateText } from '../geo/geometry'
-import { clock, dateLabel, duration, zoneLabel } from '../geo/time'
+import { coordinateText, distanceLabel } from '../geo/geometry'
+import { clock, dateLabel, duration, zoneLabel, stepOffset } from '../geo/time'
 import { firstTime, lastTime } from '../travel/path'
 import { aroundJourney, stopNote } from '../travel/around'
 import { timeline, trackDescription, type Row } from '../travel/presentation'
@@ -51,7 +51,7 @@ const css = `
     .entry{break-inside:avoid}
     figure,footer{break-inside:avoid}
     #at,#now,#next,details{display:none}
-    #comparisons details[open]{display:block}
+    #comparisons details[open],details.drive[open]{display:block}
     img{max-height:230px;object-fit:contain}
   }
 `
@@ -116,7 +116,7 @@ export async function travelFile(j: Journey, prefs: Pick<Prefs, 'twelve' | 'feet
 <title>${html(j.name)} · Safar</title><style>${css}</style></head>
 <body>
 <header><b>Safar · Offline travel file</b><h1>${html(j.name)}</h1>
-<p>${dateLabel(start, origin, true)} · ${duration(end - start)} · ${Math.round(legs.reduce((s, l) => s + (l.km ?? 0), 0)).toLocaleString('en-US')} km</p></header>
+<p>${dateLabel(start, origin, true)} · ${duration(end - start)} · ${distanceLabel(legs.reduce((s, l) => s + (l.km ?? 0), 0))}</p></header>
 <figure><img alt="Map of this journey" src="${img}"><figcaption>Green stops · Gold prayer and sunrise crossings · Dotted gaps · Natural Earth</figcaption></figure>
 <section><h2>Prayer timeline</h2><p>UTC and approximate local times. Select a row to inspect that position.</p>
 ${timeline(legs, j.events).map(entry).join('')}
@@ -126,9 +126,26 @@ ${nearby}</section>
 <section id="explore" hidden><h2>Explore the route</h2>
 <button id="now">Jump to now</button><label for="at" id="progress"></label><input id="at" type="range" step="1">
 <button id="next" hidden></button>
-<p id="position"></p><b id="local"></b><p id="height"></p><p id="qibla"></p>
+<p id="position"></p><b id="local"></b><p id="height"></p><p id="step"></p><p id="qibla"></p>
 <div id="day"></div><small>Local times if you stayed at this point all day. * Estimated time.</small></section>
 <div id="comparisons"></div>
+${legs
+  .filter((l) => l.directions?.length)
+  .map(
+    (l) => `<details class="drive">
+<summary>Driving directions · ${html(trackDescription(l))}</summary>
+<p><small>Select a step to see the planned position. Follow current road signs. OSRM · © OpenStreetMap contributors</small></p>
+${l
+  .directions!.map(
+    (step, i) => `<button class="entry" data-at="${step.t}">
+<span>${i + 1} · ${distanceLabel(step.km)}</span>
+<span>${clock(step.t, 'UTC', prefs.twelve)} UTC<small>${stepOffset(step.t - start)}</small></span>
+<span>${html(step.instruction)}</span></button>`,
+  )
+  .join('')}
+</details>`,
+  )
+  .join('')}
 <details><summary>All solar and prayer crossings</summary>${timeline(legs, j.events, true).map(entry).join('')}</details>
 <section><h2>Itinerary</h2>
 ${legs.map((l) => `<p><b>${html(trackDescription(l))}</b> · ${l.source}</p><small>${html((l.notes || []).join(' '))} ${l.evidence ? 'Track ' + html(l.evidence.callsign) + ' from ' + html(l.evidence.date) + ' · ' + l.evidence.n + ' observations.' : ''}</small>`).join('')}

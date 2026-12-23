@@ -28,7 +28,7 @@ import {
 } from 'lucide-react'
 import { clamp } from '../astro/math'
 import { highRules, methods, schools } from '../astro/rules'
-import { clock, dateLabel, duration, zoneLabel } from '../geo/time'
+import { clock, dateLabel, duration, zoneLabel, stepOffset } from '../geo/time'
 import { firstTime, lastTime, startOf, endOf, where } from '../travel/path'
 import { primaryEvent, type ClockMode } from '../travel/presentation'
 import { LegInfo, LegLine, sourceLabels } from './Leg'
@@ -84,6 +84,11 @@ const fileTypes = {
     title: 'Calendar',
     icon: CalendarDays,
     text: 'Prayer starts and sunrise as calendar events. Reverse crossings and rule changes are excluded.',
+  },
+  gpx: {
+    title: 'Map with prayer markers',
+    icon: MapIcon,
+    text: 'GPX track for compatible map apps. Includes heights, timed stops and prayer crossings.',
   },
 } as const
 function Downloads({
@@ -259,7 +264,7 @@ function Details({
                       <span>
                         {step.instruction}
                         <small>
-                          {km(step.km)} · {duration(step.t - startOf(l))} from departure
+                          {km(step.km)} · {stepOffset(step.t - startOf(l))}
                         </small>
                       </span>
                     </button>

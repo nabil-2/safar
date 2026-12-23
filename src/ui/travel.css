@@ -1816,3 +1816,30 @@ main.result-page {
     height: 203px;
   }
 }
+
+.planned-step {
+  border-radius: 12px;
+  padding: 8px 14px 14px;
+  margin-top: 8px;
+  background: var(--tint);
+}
+.planned-step .inline {
+  gap: 4px;
+}
+.planned-step > button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  display: block;
+  width: 100%;
+  color: var(--accent);
+}
+.planned-step > button:hover {
+  text-decoration: underline;
+}
+.planned-step .tiny {
+  color: var(--accent);
+  background: var(--surface);
+}
+.planned-step > button small {
+  margin-top: 4px;
+}

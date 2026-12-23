@@ -18,7 +18,7 @@ import { names } from '../astro/rules'
 import { isEstimate, schedule } from '../astro/schedule'
 import { solarPosition } from '../astro/sun'
 import { coordinateText } from '../geo/geometry'
-import { clock, dateLabel, duration, localDate, zoneLabel } from '../geo/time'
+import { clock, dateLabel, duration, localDate, zoneLabel, stepOffset } from '../geo/time'
 import { firstTime, lastTime, where } from '../travel/path'
 import { aroundJourney, stopNote } from '../travel/around'
 import { nearestOnTrip, travelCourse } from '../travel/course'
@@ -29,6 +29,7 @@ import {
   localNoon,
   modeChoices,
   nextCrossing,
+  plannedStep,
   primaryEvent,
   timeline,
   type ClockMode,
@@ -468,6 +469,7 @@ export function Position({
     }
   }
   const { leg } = where(journey.legs, at)
+  const step = plannedStep(leg, at)
   const zone = atZone(point, leg)
   const date = localDate(at, zone)
   const times = useMemo(
@@ -508,6 +510,39 @@ export function Position({
         </button>
         {position && Math.abs(position.at - at) < 1 && <Notice>{position.description}</Notice>}
         {issue && <Notice kind="bad">{issue}</Notice>}
+        {step && (
+          <div className="planned-step">
+            <div className="split">
+              <small>{step.label}</small>
+              <div className="inline">
+                <button
+                  type="button"
+                  className="tiny"
+                  aria-label="Previous road step"
+                  disabled={!step.previous}
+                  onClick={() => seek(step.previous!.t)}
+                >
+                  <ChevronLeft size={17} />
+                </button>
+                <button
+                  type="button"
+                  className="tiny"
+                  aria-label="Next road step"
+                  disabled={!step.next}
+                  onClick={() => seek(step.next!.t)}
+                >
+                  <ChevronRight size={17} />
+                </button>
+              </div>
+            </div>
+            <button type="button" onClick={() => seek(step.current.t)}>
+              <strong>{step.current.instruction}</strong>
+              <small>
+                {km(step.current.km)} · {stepOffset(step.current.t - firstTime(journey.legs))}
+              </small>
+            </button>
+          </div>
+        )}
         <div className="metrics">
           <span>Ground {markHeight(point.ground, prefs.feet)}</span>
           <span>Above ground {markHeight(point.altitude - point.ground, prefs.feet)}</span>

@@ -47,9 +47,7 @@ export const basisLabel: Record<Basis, string> = {
 export function markHeight(h: number, feet: boolean) {
   return Math.round(feet ? h / 0.3048 : h).toLocaleString('en-US') + (feet ? ' ft' : ' m')
 }
-export function km(v: number) {
-  return v.toLocaleString('en-US', { maximumFractionDigits: v < 10 ? 1 : 0 }) + ' km'
-}
+export { distanceLabel as km } from '../geo/geometry'
 export function useNow(frequency = 1000) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {

@@ -12,9 +12,12 @@ import { checked } from './path'
 import type { Leg, Maneuver, Place, TrackPoint } from './types'
 
 interface Step {
-  maneuver: { type: string; modifier?: string; exit?: number }
+  maneuver: { type: string; modifier?: string; exit?: number; location?: [number, number] }
   name: string
   ref?: string
+  exits?: string
+  destinations?: string
+  mode?: string
   duration: number
   distance: number
 }
@@ -30,21 +33,58 @@ export interface Road {
   legs: RoadSection[]
 }
 
-function instruction(step: Step) {
-  const { type, modifier, exit } = step.maneuver
+export function instruction(step: Step) {
+  const { type, modifier = '', exit } = step.maneuver
   if (type === 'arrive') return 'Arrive at stop'
-  const road = [step.name, step.ref].filter(Boolean).join(' · ')
-  const turn =
-    type === 'depart'
-      ? 'Depart'
-      : type.includes('roundabout')
-        ? exit
-          ? 'Take exit ' + exit + ' at the roundabout'
-          : 'Follow the roundabout'
-        : type === 'new name'
-          ? 'Continue'
-          : [type, modifier].filter(Boolean).join(' ')
-  return turn.charAt(0).toUpperCase() + turn.slice(1) + (road ? ' onto ' + road : '')
+  const road = [...new Set([step.name, step.ref].filter(Boolean))].join(' · ')
+  const onto = road ? ' onto ' + road : ''
+  const side = modifier.endsWith('left') ? 'left' : modifier.endsWith('right') ? 'right' : ''
+  const move =
+    modifier === 'uturn'
+      ? 'Make a U-turn'
+      : modifier.startsWith('slight')
+        ? 'Bear ' + side
+        : modifier.startsWith('sharp')
+          ? 'Turn sharply ' + side
+          : side
+            ? 'Turn ' + side
+            : modifier === 'straight'
+              ? 'Continue straight'
+              : 'Continue'
+  const toward = step.destinations ? ' toward ' + step.destinations.split(';')[0] : ''
+  if (step.mode === 'ferry') return 'Take the ferry' + (road ? ' · ' + road : '') + toward
+  switch (type) {
+    case 'depart':
+      return 'Depart' + onto
+    case 'new name':
+      return 'Continue' + onto
+    case 'end of road':
+      return move + ' at the end of the road' + onto
+    case 'fork':
+      return (side ? 'Keep ' + side : 'Continue straight') + ' at the fork' + onto + toward
+    case 'merge':
+      return 'Merge' + (side ? ' ' + side : '') + onto + toward
+    case 'on ramp':
+      return 'Take the ramp' + (side ? ' on the ' + side : '') + onto + toward
+    case 'off ramp':
+      return (
+        'Take ' +
+        (step.exits ? 'exit ' + step.exits : 'the exit') +
+        (side ? ' on the ' + side : '') +
+        onto +
+        toward
+      )
+    case 'rotary':
+    case 'roundabout':
+      return exit ? 'Take exit ' + exit + ' at the roundabout' + onto : 'Enter the roundabout'
+    case 'exit rotary':
+    case 'exit roundabout':
+      return 'Leave the roundabout' + onto
+    case 'roundabout turn':
+      return move + ' at the roundabout' + onto
+    default:
+      return move + onto + toward
+  }
 }
 
 let lastRequest = 0
@@ -143,12 +183,31 @@ export function roadLeg(
   }
   path[path.length - 1].t = start + span
   let elapsed = 0
+  let cursor = 0
   const directions: Maneuver[] = []
   for (const segment of road.legs) {
     for (const step of segment.steps) {
+      // Step durations include junction costs that can differ from edge
+      // annotations. Pin each turn to the actual route vertex when supplied.
+      // Move forward through the path so revisits select the correct turn.
+      const location = step.maneuver.location
+      let t = Math.min(start + span, start + (span * elapsed) / road.duration)
+      if (location) {
+        const [lon, lat] = location
+        let pos = cursor
+        while (
+          pos < path.length &&
+          (Math.abs(path[pos].lat - lat) > 1e-6 || Math.abs(path[pos].lon - lon) > 1e-6)
+        )
+          pos++
+        if (pos < path.length) {
+          t = path[pos].t
+          cursor = pos + (step.distance > 0 ? 1 : 0)
+        }
+      }
       directions.push({
         instruction: instruction(step),
-        t: Math.min(start + span, start + (span * elapsed) / road.duration),
+        t: Math.max(t, directions.at(-1)?.t ?? start),
         km: step.distance / 1000,
       })
       elapsed += step.duration

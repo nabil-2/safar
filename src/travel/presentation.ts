@@ -6,6 +6,19 @@ import { startOf, endOf, shortName } from './path'
 import type { Crossing, Leg, TrackPoint } from './types'
 
 export const primaryEvent = (k: EventKey) => mainKeys.some((v) => k === v)
+export function plannedStep(leg: Leg, time: number) {
+  const steps = leg.directions
+  if (!steps?.length) return
+  const next = steps.findIndex((step) => step.t > time)
+  const index = next === -1 ? steps.length - 1 : Math.max(0, next - 1)
+  const current = steps[index]
+  return {
+    label: 'Planned step ' + (index + 1) + ' of ' + steps.length,
+    current,
+    previous: steps[index - 1],
+    next: steps[index + 1],
+  }
+}
 export function nextCrossing(events: Crossing[], at: number) {
   const event = events.find((e) => e.t > at + 1 && primaryEvent(e.key))
   if (!event) return

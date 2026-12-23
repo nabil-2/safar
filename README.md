@@ -54,6 +54,9 @@ The default calculation is based on Harun Acaroğlu’s doctoral thesis, *The Ca
 - **Safar backup** saves JSON. Import it from Saved trips to restore an itinerary and recalculate it.
 - **Prayer timeline** lists all crossings as CSV. **Prayer times by position** samples the full local day at a chosen interval. **Timed route** exports the path with UTC, ground, observer and horizon heights in metres.
 - **Calendar** adds forward prayer starts and sunrise as UTC events. **Print** also works with a browser’s PDF option.
+- **Map with prayer markers** exports a GPX track with timed stops, observer elevation and prayer waypoints. Open it in a compatible mapping app. Safar retains ground height, horizon and gap flags when importing its own GPX. Use the JSON backup to keep separate legs, calculation settings and alternative flight paths.
+
+On a road journey, **At point** includes the planned driving step and **Trip details** lists every turn. Tap a step to inspect its location. The offline travel file includes the directions, too. They follow your planned time and path. Check signs and current conditions.
 
 No account is required. Preferences and saved trips live in browser storage, which can be cleared or reclaimed. Each device or browser keeps its own data. Downloaded files contain your itinerary. Optional online searches share the requested places, times or flight details with their respective services. The hosting provider can log requests for the app and data files.
 

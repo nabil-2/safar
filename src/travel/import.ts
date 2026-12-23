@@ -3,6 +3,7 @@ import { distance, validPoint } from '../geo/geometry'
 import { asPlace } from '../geo/places'
 import { elevation, horizon } from '../geo/terrain'
 import { checked } from './path'
+import { safarGPX } from './gpx'
 import type { Leg, TrackPoint } from './types'
 
 export interface RawPoint extends Coordinate {
@@ -39,12 +40,17 @@ function fromXML(text: string): RawPoint[] {
   if (rows.length)
     return rows.map((node, i) => {
       const segment = i > 0 && rows[i - 1].parentNode !== node.parentNode
+      const extension = (field: string) =>
+        numeric(node.getElementsByTagNameNS(safarGPX, field)[0]?.textContent)
+      const gap = extension('gap')
       return {
         lat: numeric(node.getAttribute('lat')) ?? NaN,
         lon: numeric(node.getAttribute('lon')) ?? NaN,
         t: timestamp(elements(node, 'time')[0]?.textContent),
         altitude: numeric(elements(node, 'ele')[0]?.textContent),
-        gap: segment,
+        ground: extension('ground'),
+        horizon: extension('horizon'),
+        gap: gap == null ? segment : Boolean(gap),
       }
     })
   const times = elements(xml, 'when')

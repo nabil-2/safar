@@ -150,7 +150,7 @@ test('a recorded track, portable file, data files and backup round trip with no 
   await context.setOffline(true)
   await computed(page)
   await button(page, 'Download').click()
-  const formats = ['html', 'json', 'csv', 'track', 'ics']
+  const formats = ['html', 'json', 'csv', 'track', 'ics', 'gpx']
   for (const [index, ext] of formats.entries()) {
     const download = page.waitForEvent('download')
     await page
@@ -165,6 +165,11 @@ test('a recorded track, portable file, data files and backup round trip with no 
     if (ext === 'csv') expect(text).toContain('display_utc')
     if (ext === 'track') expect(text).toContain('altitude_m')
     if (ext === 'ics') expect(text).toContain('BEGIN:VEVENT')
+    if (ext === 'gpx') {
+      expect(text).toContain('<safar:gap>1</safar:gap>')
+      expect(text).toContain('<wpt lat=')
+      expect(text).toContain('<type>Prayer start</type>')
+    }
   }
   await page.locator('.export-list button').filter({ hasText: 'Prayer times by position' }).click()
   const csvDownload = page.waitForEvent('download')
@@ -178,6 +183,14 @@ test('a recorded track, portable file, data files and backup round trip with no 
   await field(page, 'Restore journey').setInputFiles(info.outputPath('travel.json'))
   await expect(page.locator('.timeline')).toBeVisible()
   await expect(page.locator('.result-page h1')).toContainText('FRA → JFK')
+  const crossings = page.locator('.tl-entry:not(.endpoint)')
+  const times = await crossings.locator('.tl-time').allInnerTexts()
+  await button(page, 'New trip').click()
+  await button(page, 'Track').click()
+  await field(page, 'Import track').setInputFiles(info.outputPath('travel.gpx'))
+  await button(page, 'Review track').click()
+  await computed(page)
+  expect(await crossings.locator('.tl-time').allInnerTexts()).toEqual(times)
   const requests: string[] = []
   page.on('request', (req) => {
     if (req.url().startsWith('http')) requests.push(req.url())
@@ -200,7 +213,7 @@ test('a recorded track, portable file, data files and backup round trip with no 
 test('roads retain durations, ground height and directions in a saved offline leg', async ({
   page,
   context,
-}) => {
+}, info) => {
   await today(page)
   // Return a known per-edge speed profile without depending on external
   // road services or on how the browser routes service-worker fetch events.
@@ -265,6 +278,21 @@ test('roads retain durations, ground height and directions in a saved offline le
   await page.locator('.steps button').nth(1).click()
   await expect(page.locator('.rail-controls')).toContainText('1h / 3h')
   await expect(page.locator('.point-card')).toContainText('Above ground 1 m')
+  await expect(page.locator('.planned-step')).toContainText('Turn right onto A 24')
+  await button(page, 'Previous road step').click()
+  await expect(page.locator('.planned-step')).toContainText('Depart onto Berlin')
+  await button(page, 'Next road step').click()
+  await expect(page.locator('.rail-controls')).toContainText('1h / 3h')
+  await button(page, 'Download').click()
+  const download = page.waitForEvent('download')
+  await page.locator('.export-list button').first().click()
+  const path = info.outputPath('drive.html')
+  await (await download).saveAs(path)
+  await page.goto(pathToFileURL(path).href)
+  await page.locator('.drive summary').click()
+  await page.locator('.drive .entry').nth(1).click()
+  await expect(page.locator('#step')).toContainText('Turn right onto A 24')
+  await expect(page.locator('#progress')).toContainText('1h of 3h')
 })
 
 test('a late short trip shows prayer starts on both sides of local midnight offline', async ({

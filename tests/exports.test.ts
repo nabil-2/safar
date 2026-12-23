@@ -7,6 +7,7 @@ import { calendar, eventCSV, pointCSV, routeCSV } from '../src/storage/exports'
 import { parseJourney } from '../src/storage/local'
 import { crossingTimes } from '../src/travel/events'
 import { parseTrack } from '../src/travel/import'
+import { journeyGPX } from '../src/travel/gpx'
 import type { Journey } from '../src/travel/types'
 import { timeline } from '../src/travel/presentation'
 import { callsignFilter } from '../src/travel/archive'
@@ -56,6 +57,23 @@ test('the timed route round-trips and the crossing CSV contains full solar detai
   assert.ok(csv.includes('Isha'))
   assert.equal(csv.trim().split('\r\n').length, j.events.length + 1)
   assert.equal(timeline(j.legs, j.events, true).length, j.events.length + 2)
+})
+
+test('GPX exports unique times and escapes location and trip names', () => {
+  const j = sample()
+  j.name = 'مسار & <test>\u0000'
+  j.legs[0].from = { ...j.legs[0].from, name: 'A & B' }
+  j.legs[0].points[0].lon = 180
+  j.legs[0].points[0].altitude = 10000
+  j.legs[0].points[1].gap = true
+  const gpx = journeyGPX(j)
+  assert.ok(gpx.includes('مسار &amp; &lt;test&gt;</name>'))
+  assert.ok(gpx.includes('Depart A &amp; B'))
+  assert.ok(gpx.includes('lon="-180"><ele>10000</ele>'))
+  assert.ok(gpx.includes('<safar:gap>1</safar:gap>'))
+  assert.equal((gpx.match(/<wpt /g) || []).length, timeline(j.legs, j.events).length)
+  assert.equal((gpx.match(/<trkpt /g) || []).length, j.legs[0].points.length)
+  assert.ok(gpx.includes('<name>Dhuhr · '))
 })
 
 test('calendar is UTC with safe UTF-8 lines and omits reverse crossings', () => {

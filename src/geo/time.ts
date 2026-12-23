@@ -124,6 +124,14 @@ export function duration(ms: number) {
     .filter(Boolean)
     .join(' ')
 }
+export function stepOffset(ms: number) {
+  const seconds = Math.round(ms / 1000)
+  return seconds === 0
+    ? 'Departure'
+    : seconds < 60
+      ? seconds + 's from departure'
+      : duration(ms) + ' from departure'
+}
 
 export const dateLabel = (time: number, zone: string, year = false) =>
   fmt(zone, {

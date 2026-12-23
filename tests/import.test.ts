@@ -2,7 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { MIN } from '../src/astro/math'
 import { parseTrack, trackLeg } from '../src/travel/import'
-import { roadLeg, type Road } from '../src/travel/roads'
+import { roadLeg, instruction, type Road } from '../src/travel/roads'
+import { distanceLabel } from '../src/geo/geometry'
+import { stepOffset } from '../src/geo/time'
 import { endOf } from '../src/travel/path'
 
 test('CSV timestamps and flight heights retain units and bracket gaps', () => {
@@ -66,4 +68,35 @@ test('Road planning uses per-edge travel times and the selected height above ter
   assert.equal(leg.directions?.[1].t, 450000)
   const slow = roadLeg(route, [from, to], 0, 20 * MIN, 1.3, 'road')
   assert.equal(slow.points[1].t, 15 * MIN)
+  route.legs[0].steps[0].duration = 445
+  route.legs[0].steps[1].maneuver.location = [13.05, 52]
+  const withJunctionCost = roadLeg(route, [from, to], 0, 20 * MIN, 1.3, 'road')
+  assert.equal(withJunctionCost.directions![1].t, withJunctionCost.points[1].t)
+})
+
+test('Preview road steps name short distances, junctions and exits', () => {
+  const base = { name: 'A 24', distance: 100, duration: 5 }
+  assert.equal(
+    instruction({ ...base, maneuver: { type: 'fork', modifier: 'slight left' } }),
+    'Keep left at the fork onto A 24',
+  )
+  assert.equal(
+    instruction({ ...base, maneuver: { type: 'turn', modifier: 'straight' } }),
+    'Continue straight onto A 24',
+  )
+  assert.equal(
+    instruction({ ...base, maneuver: { type: 'roundabout', exit: 3 } }),
+    'Take exit 3 at the roundabout onto A 24',
+  )
+  assert.equal(
+    instruction({
+      ...base,
+      maneuver: { type: 'off ramp', modifier: 'slight right' },
+      exits: '13',
+      destinations: 'Hamburg',
+    }),
+    'Take exit 13 on the right onto A 24 toward Hamburg',
+  )
+  assert.equal(distanceLabel(0.019), '19 m')
+  assert.equal(stepOffset(9900), '10s from departure')
 })

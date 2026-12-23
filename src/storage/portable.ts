@@ -2,7 +2,13 @@ import type { Journey } from '../travel/types'
 import { names, mainKeys } from '../astro/rules'
 import { displayTime, isEstimate, schedule } from '../astro/schedule'
 import { firstTime, lastTime, where } from '../travel/path'
-import { atZone, localNoon, trackDescription, nextCrossing } from '../travel/presentation'
+import {
+  atZone,
+  localNoon,
+  trackDescription,
+  nextCrossing,
+  plannedStep,
+} from '../travel/presentation'
 import { clock, dateLabel, duration, zoneLabel, dayDifference, localDate } from '../geo/time'
 import { coordinateText, qibla, headingLabel } from '../geo/geometry'
 import { clamp } from '../astro/math'
@@ -35,6 +41,8 @@ function change(t: number) {
   jump.textContent = next?.text || ''
   jump.onclick = next ? () => change(next.event.t) : null
   byId('position').textContent = trackDescription(leg) + ' · ' + coordinateText(point, 4)
+  const step = plannedStep(leg, t)
+  byId('step').textContent = step ? step.label + ' · ' + step.current.instruction : ''
   byId('local').textContent =
     dateLabel(t, zone, true) +
     ' · ' +

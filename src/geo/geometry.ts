@@ -14,6 +14,10 @@ import {
 import { solarPosition } from '../astro/sun'
 
 const EARTH_KM = 6371.0088
+export const distanceLabel = (km: number) =>
+  km < 1
+    ? Math.round(km * 1000) + ' m'
+    : km.toLocaleString('en-US', { maximumFractionDigits: km < 10 ? 1 : 0 }) + ' km'
 const KAABA = { lat: 21 + 25 / 60 + 21 / 3600, lon: 39 + 49 / 60 + 34.3 / 3600 }
 
 export function validPoint(p: Coordinate) {

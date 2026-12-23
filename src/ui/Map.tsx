@@ -187,7 +187,10 @@ function MapSheet({
       attributionControl: false,
       scrollWheelZoom: false,
       worldCopyJump: false,
-      preferCanvas: true,
+      // Use Leaflet's SVG paths. A queued canvas redraw can run after a
+      // comparison map has closed and its canvas context has been released.
+      // The offline terrain tiles have their own canvas lifecycle.
+      preferCanvas: false,
       zoomSnap: 0.25,
       minZoom: 0,
       maxZoom: 18,
@@ -376,6 +379,9 @@ function MapSheet({
     const endpoint =
       !!row && (current.t === row.leg.points[0].t || current.t === row.leg.points.at(-1)?.t)
     const className = endpoint ? 'now-pin endpoint' : 'now-pin'
+    if (!map.getBounds().contains(ll) && map.getSize().x > 0) {
+      map.panInside(ll, { padding: L.point(46, 45), animate: false })
+    }
     if (!cursor.current)
       cursor.current = L.marker(ll, {
         icon: icon('', className),
