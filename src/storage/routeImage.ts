@@ -1,12 +1,14 @@
 import { clamp, wrap } from '../astro/math'
 import { mapData } from '../geo/atlas'
+import { mapSheet, mercatorY, polarGrid, projectPolar } from '../geo/projection'
 import { primaryEvent } from '../travel/presentation'
 import type { Journey } from '../travel/types'
 
 /** Render the Natural Earth tiles into the portable file. No external
  * imagery is needed and the canvas never contains online map tiles. */
 export async function routeImage(j: Journey) {
-  const { vector } = await mapData()
+  const sheet = mapSheet(j.legs.map((l) => l.points))
+  const { vector } = await mapData(sheet)
   const canvas = document.createElement('canvas')
   const w = 1400,
     h = 500
@@ -15,8 +17,6 @@ export async function routeImage(j: Journey) {
   const ctx = canvas.getContext('2d')!
   ctx.fillStyle = '#d5e7eb'
   ctx.fillRect(0, 0, w, h)
-  const project = (lat: number) =>
-    0.5 - Math.asinh(Math.tan((clamp(lat, -85.05, 85.05) * Math.PI) / 180)) / (2 * Math.PI)
   let left = Infinity,
     top = Infinity,
     right = -Infinity,
@@ -24,9 +24,10 @@ export async function routeImage(j: Journey) {
   let lon = j.legs[0].from.lon
   const legs = j.legs.map((l) =>
     l.points.map((p) => {
-      lon += wrap(p.lon - lon)
+      const v = sheet ? projectPolar(sheet, p.lat, p.lon) : p
+      lon = sheet ? v.lon : lon + wrap(v.lon - lon)
       const x = (lon + 180) / 360,
-        y = project(p.lat)
+        y = mercatorY(clamp(v.lat, -85.05113, 85.05113))
       left = Math.min(x, left)
       right = Math.max(x, right)
       top = Math.min(y, top)
@@ -44,12 +45,19 @@ export async function routeImage(j: Journey) {
   ctx.strokeStyle = '#acbdb2'
   ctx.fillStyle = '#f8f6e9'
   for (let col = Math.floor(-ox / tile); col < Math.ceil((w - ox) / tile); col++) {
+    if (sheet && (col < 0 || col >= count)) continue
     for (
       let row = Math.max(0, Math.floor(-oy / tile));
       row < Math.min(count, Math.ceil((h - oy) / tile));
       row++
     ) {
       const data = vector.getTile(z, col, row)
+      // Vector tiles overlap in a small clipping buffer. Contain its edges
+      // so they do not appear as borders on the portable map.
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(ox + tile * col - 0.5, oy + tile * row - 0.5, tile + 1, tile + 1)
+      ctx.clip()
       for (const shape of data?.features ?? []) {
         if (shape.type !== 3) continue
         ctx.beginPath()
@@ -65,7 +73,14 @@ export async function routeImage(j: Journey) {
         ctx.fill('evenodd')
         ctx.stroke()
       }
+      ctx.restore()
     }
+  }
+  if (sheet) {
+    polarGrid(ctx, ox + scale / 2, oy + scale / 2, scale, false)
+    ctx.fillStyle = '#294846'
+    ctx.font = '600 23px sans-serif'
+    ctx.fillText((sheet === 1 ? 'North' : 'South') + ' polar view', 22, 37)
   }
   ctx.lineJoin = 'round'
   ctx.lineCap = 'round'
@@ -100,8 +115,11 @@ export async function routeImage(j: Journey) {
   }
   for (const e of j.events.filter((e) => primaryEvent(e.key))) {
     const path = legs[e.leg]
-    const x = (e.point.lon + 180) / 360
-    dot(x + Math.round(path[Math.floor(path.length / 2)].x - x), project(e.point.lat), '#ecaa33', 9)
+    const pt = sheet ? projectPolar(sheet, e.point.lat, e.point.lon) : e.point
+    const x = (pt.lon + 180) / 360
+    const idx = j.legs[e.leg].points.findIndex((p) => p.t >= e.t)
+    const nearest = path[idx] ?? path.at(-1)!
+    dot(sheet ? x : x + Math.round(nearest.x - x), mercatorY(pt.lat), '#ecaa33', 9)
   }
   for (const path of legs) {
     for (const p of [path[0], path.at(-1)!]) dot(p.x, p.y, '#036055', 12)

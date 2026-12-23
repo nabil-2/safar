@@ -489,3 +489,48 @@ test('Multi-city accepts missing clocks and keeps the original offline trip afte
   await page.getByText('Via JFK', { exact: true }).click()
   expect(await page.locator('.timeline').innerText()).toEqual(original)
 })
+
+test('offline polar maps distinguish the ice sheet from the Arctic Ocean and project taps back to coordinates', async ({
+  page,
+  context,
+}) => {
+  await today(page)
+  await context.setOffline(true)
+  await page.locator('.location-btn').click()
+  for (const side of ['North', 'South']) {
+    await button(page, 'Coordinates').click()
+    const field = page.getByLabel('Latitude', { exact: false }).last()
+    await field.fill(side === 'North' ? '90' : '-90')
+    await field.press('Tab')
+    await button(page, 'Map pin').click()
+    await expect(page.locator('.small-map .polar-label')).toContainText(side)
+    await expect(page.locator('.small-map .leaflet-tile-loaded').first()).toBeVisible()
+    // Look just off the pole, away from grid lines and the HTML pin. Samples
+    // are taken from the underlying basemap in the light palette.
+    const host = page.locator('.small-map .leaflet-host')
+    const water = await host.evaluate((node) => {
+      const bounds = node.getBoundingClientRect()
+      const x = bounds.left + bounds.width / 2 + 35,
+        y = bounds.top + bounds.height / 2 + 14
+      for (const tile of node.querySelectorAll<HTMLCanvasElement>('canvas.leaflet-tile-loaded')) {
+        const box = tile.getBoundingClientRect()
+        if (x < box.left || x >= box.right || y < box.top || y >= box.bottom) continue
+        const [r, , b] = tile
+          .getContext('2d')!
+          .getImageData(
+            ((x - box.left) * tile.width) / box.width,
+            ((y - box.top) * tile.height) / box.height,
+            1,
+            1,
+          ).data
+        return b > r
+      }
+      return null
+    })
+    expect(water).toBe(side === 'North')
+    await host.click({ position: { x: 147, y: 95 } })
+    await expect(page.locator('.site-readout')).toContainText(
+      side === 'North' ? /8[4567]\.\d+°N/ : /8[4567]\.\d+°S/,
+    )
+  }
+})

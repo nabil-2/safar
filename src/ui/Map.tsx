@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import L from 'leaflet'
 import { Layers, Maximize, Navigation, X } from 'lucide-react'
 import { clamp, wrap, type Coordinate } from '../astro/math'
 import { names } from '../astro/rules'
 import { clock, dateLabel } from '../geo/time'
+import { geographic, mapSheet, projectPolar, type Sheet } from '../geo/projection'
 import { cityLabels, OfflineMap } from './MapLayers'
 import { shortName } from '../travel/path'
 import type { Leg, Crossing, Place, TrackPoint } from '../travel/types'
@@ -20,8 +21,6 @@ function label(name: string) {
   span.textContent = name
   return span
 }
-const atLon = (p: Coordinate, lon: number) =>
-  L.latLng(clamp(p.lat, -85.05, 85.05), lon + wrap(p.lon - lon))
 
 interface MapStop {
   pt: L.LatLng
@@ -126,7 +125,16 @@ interface MapProps {
 const emptyLegs: Leg[] = [],
   emptyEvents: Crossing[] = [],
   emptyPins: Place[] = []
-export default function RouteMap({
+export default function RouteMap(props: MapProps) {
+  const { legs, pins, center } = props
+  const sheet = useMemo(
+    () => mapSheet([...(legs ?? []).map((l) => l.points), pins ?? [], center ? [center] : []]),
+    [legs, pins, center],
+  )
+  return <MapSheet key={sheet} {...props} sheet={sheet} />
+}
+function MapSheet({
+  sheet,
   legs = emptyLegs,
   pins = emptyPins,
   events = emptyEvents,
@@ -137,7 +145,14 @@ export default function RouteMap({
   initialZoom,
   className = '',
   streetDefault = false,
-}: MapProps) {
+}: MapProps & { sheet: Sheet }) {
+  const atLon = (p: Coordinate, lon: number) => {
+    if (sheet) {
+      const pt = projectPolar(sheet, p.lat, p.lon)
+      return L.latLng(pt.lat, pt.lon)
+    }
+    return L.latLng(clamp(p.lat, -85.05, 85.05), lon + wrap(p.lon - lon))
+  }
   const node = useRef<HTMLDivElement>(null)
   const handle = useRef<L.Map | null>(null)
   const cursor = useRef<L.Marker | null>(null)
@@ -155,7 +170,7 @@ export default function RouteMap({
     if (list) panel.current?.querySelector('button')?.focus({ preventScroll: true })
   }, [list])
   const online = useOnline()
-  const streets = detail && online
+  const streets = !sheet && detail && online
   const lines = useRef<{ leg: Leg; pts: L.LatLng[] }[]>([])
   useEffect(() => {
     const map = L.map(node.current!, {
@@ -167,14 +182,27 @@ export default function RouteMap({
       zoomSnap: 0.25,
       minZoom: 0,
       maxZoom: 18,
+      ...(sheet
+        ? {
+            maxBounds: L.latLngBounds([
+              [-85.06, -180],
+              [85.06, 180],
+            ]),
+            maxBoundsViscosity: 1,
+          }
+        : {}),
     }).setView([35, 18], 2)
     handle.current = map
-    const land = new OfflineMap({ maxNativeZoom: 10, maxZoom: 18, keepBuffer: 1 }).addTo(map)
+    const land = new OfflineMap(
+      { maxNativeZoom: 10, maxZoom: 18, keepBuffer: 1, noWrap: !!sheet },
+      sheet,
+    ).addTo(map)
     L.control.zoom({ position: 'bottomright' }).addTo(map)
     map.on('click movestart', () => setList(undefined))
-    map.on('click', (e) =>
-      callbacks.current.onPin?.({ lat: e.latlng.lat, lon: wrap(e.latlng.lng) }),
-    )
+    map.on('click', (e) => {
+      const p = geographic(sheet, e.latlng.lat, e.latlng.lng)
+      if (p && Math.abs(p.lat) <= 90) callbacks.current.onPin?.(p)
+    })
     const obs = new ResizeObserver(() => {
       map.invalidateSize({ pan: false })
       if (map.getContainer().offsetWidth) focus.current()
@@ -196,7 +224,7 @@ export default function RouteMap({
 
   useEffect(() => {
     const map = handle.current!
-    if (!streets) return cityLabels(map)
+    if (!streets) return cityLabels(map, sheet)
     const layer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 18,
       keepBuffer: 1,
@@ -405,17 +433,23 @@ export default function RouteMap({
         </div>
       )}
       <div className="map-actions">
-        <button
-          type="button"
-          className="map-control"
-          aria-pressed={streets}
-          disabled={!online}
-          title={online ? 'Toggle street map' : 'Street detail requires internet'}
-          onClick={() => setDetail(!streets)}
-        >
-          <Layers size={15} />
-          {streets ? 'Overview' : 'Streets'}
-        </button>
+        {sheet ? (
+          <span className="map-control polar-label">
+            {sheet === 1 ? 'North' : 'South'} polar view
+          </span>
+        ) : (
+          <button
+            type="button"
+            className="map-control"
+            aria-pressed={streets}
+            disabled={!online}
+            title={online ? 'Toggle street map' : 'Street detail requires internet'}
+            onClick={() => setDetail(!streets)}
+          >
+            <Layers size={15} />
+            {streets ? 'Overview' : 'Streets'}
+          </button>
+        )}
         <button
           type="button"
           className="map-control"

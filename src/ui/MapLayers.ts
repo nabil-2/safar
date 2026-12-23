@@ -1,10 +1,11 @@
 import L from 'leaflet'
 import { clamp, wrap } from '../astro/math'
 import { mapData } from '../geo/atlas'
+import { inversePolar, mercatorLat, polarGrid, projectPolar, type Sheet } from '../geo/projection'
 import { elevation, terrainReady } from '../geo/terrain'
 import type { Directory } from '../geo/places'
 
-function relief(coords: L.Coords, ctx: CanvasRenderingContext2D, dark: boolean) {
+function relief(coords: L.Coords, ctx: CanvasRenderingContext2D, dark: boolean, sheet: Sheet) {
   const size = coords.z > 3 ? 96 : 64
   const shade = document.createElement('canvas')
   shade.width = shade.height = size
@@ -13,9 +14,10 @@ function relief(coords: L.Coords, ctx: CanvasRenderingContext2D, dark: boolean) 
   const { data } = raster
   const n = 2 ** coords.z
   const v = (x: number, y: number) => {
-    const lat =
-      (Math.atan(Math.sinh(Math.PI * (1 - (2 * (coords.y + y / size)) / n))) * 180) / Math.PI
-    return elevation({ lat, lon: (360 * (coords.x + x / size)) / n - 180 })
+    const fy = (coords.y + y / size) / n,
+      lon = (360 * (coords.x + x / size)) / n - 180
+    const p = sheet ? inversePolar(sheet, lon, 360 * (fy - 0.5)) : { lat: mercatorLat(fy), lon }
+    return p ? elevation(p) : 0
   }
   const last = new Float32Array(size)
   for (let x = 0; x < size; x++) last[x] = v(x, -1)
@@ -47,6 +49,12 @@ function relief(coords: L.Coords, ctx: CanvasRenderingContext2D, dark: boolean) 
 }
 
 export class OfflineMap extends L.GridLayer {
+  constructor(
+    options: L.GridLayerOptions,
+    private sheet: Sheet,
+  ) {
+    super(options)
+  }
   createTile(coords: L.Coords, done: L.DoneCallback) {
     const canvas = document.createElement('canvas'),
       s = 256
@@ -57,7 +65,7 @@ export class OfflineMap extends L.GridLayer {
     const dark = document.documentElement.dataset.theme === 'night'
     ctx.fillStyle = dark ? '#193844' : '#d5e7eb'
     ctx.fillRect(0, 0, s, s)
-    mapData()
+    mapData(this.sheet)
       .then(({ vector, water }) => {
         const z = coords.z
         const tile = vector.getTile(z, coords.x, coords.y)
@@ -77,7 +85,7 @@ export class OfflineMap extends L.GridLayer {
           ctx.fill('evenodd')
           ctx.stroke()
         }
-        if (terrainReady() && tile) relief(coords, ctx, dark)
+        if (terrainReady() && tile) relief(coords, ctx, dark, this.sheet)
         const hydro = water?.getTile(z, coords.x, coords.y)
         ctx.fillStyle = dark ? '#1a3945' : '#c3dfe7'
         ctx.strokeStyle = dark ? '#285166' : '#b7d6de'
@@ -96,6 +104,10 @@ export class OfflineMap extends L.GridLayer {
           if (shape.type === 3) ctx.fill('evenodd')
           ctx.stroke()
         }
+        if (this.sheet) {
+          const scale = 256 * 2 ** z
+          polarGrid(ctx, scale / 2 - 256 * coords.x, scale / 2 - 256 * coords.y, scale, dark)
+        }
         done(undefined, canvas)
       })
       .catch(() => done(undefined, canvas))
@@ -104,7 +116,7 @@ export class OfflineMap extends L.GridLayer {
 }
 
 /** Draw labels once per viewport to keep a name intact across tile edges. */
-export function cityLabels(map: L.Map) {
+export function cityLabels(map: L.Map, sheet: Sheet) {
   const canvas = document.createElement('canvas')
   canvas.className = 'leaflet-zoom-hide'
   canvas.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:240'
@@ -155,12 +167,31 @@ export function cityLabels(map: L.Map) {
       const { x, y } = map.latLngToContainerPoint(l.getLatLng())
       occupied.push([x - 25, y, x + 25])
     })
+    if (sheet) {
+      const { x, y } = map.latLngToContainerPoint([0, 0])
+      const name = sheet > 0 ? 'North Pole' : 'South Pole'
+      const width = ctx.measureText(name).width
+      if (
+        x > width / 2 &&
+        x < w - width / 2 &&
+        y > 32 &&
+        y < h - 16 &&
+        !occupied.some(
+          ([a, b, c]) => x + width / 2 >= a && x - width / 2 <= c && Math.abs(y - 19 - b) < 23,
+        )
+      ) {
+        ctx.strokeText(name, x - width / 2, y - 14)
+        ctx.fillText(name, x - width / 2, y - 14)
+        occupied.push([x - width / 2, y - 14, x + width / 2])
+      }
+    }
     for (let i = 0; i < Math.min(limit, dir.cities.length); i++) {
       const c = dir.cities[i]
-      if (c.lat > bounds.getNorth() || c.lat < bounds.getSouth()) continue
-      const lon = mid + wrap(c.lon - mid)
+      const p = sheet ? projectPolar(sheet, c.lat, c.lon) : c
+      if (p.lat > bounds.getNorth() || p.lat < bounds.getSouth()) continue
+      const lon = sheet ? p.lon : mid + wrap(p.lon - mid)
       if (lon < bounds.getWest() || lon > bounds.getEast()) continue
-      const { x, y } = map.latLngToContainerPoint([c.lat, lon])
+      const { x, y } = map.latLngToContainerPoint([p.lat, lon])
       const end = x + 4 + ctx.measureText(c.name).width
       if (
         x < 8 ||
@@ -188,7 +219,7 @@ export function cityLabels(map: L.Map) {
   const paint = () => {
     if (!scheduled && !ended) scheduled = requestAnimationFrame(draw)
   }
-  void mapData()
+  void mapData(sheet)
     .then(({ places }) => {
       dir = places
       paint()

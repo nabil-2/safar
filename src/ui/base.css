@@ -951,6 +951,13 @@ summary .arrow {
 .map-control:hover {
   color: var(--accent);
 }
+.polar-label {
+  pointer-events: none;
+  font-size: 12px;
+  min-height: 28px;
+  align-self: center;
+  color: var(--muted);
+}
 .credits {
   bottom: 0;
   right: 0;
