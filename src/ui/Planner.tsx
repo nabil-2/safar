@@ -386,6 +386,7 @@ export default function Planner({
           </div>
           <RouteMap
             legs={displayed}
+            twelve={prefs.twelve}
             pins={usable ? pins : undefined}
             onPin={onPin}
             center={displayed.length || pins.length ? undefined : prefs.place}

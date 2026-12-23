@@ -528,7 +528,13 @@ export default function JourneyView(props: ViewProps) {
       )}
       <div className={'results-grid show-' + panel}>
         <section className="panel trip-map" ref={frame}>
-          <RouteMap legs={legs} events={full ? events : primary} current={point} onSeek={seek} />
+          <RouteMap
+            legs={legs}
+            events={full ? events : primary}
+            current={point}
+            onSeek={seek}
+            twelve={prefs.twelve}
+          />
           <Elevation
             {...context}
             point={point}

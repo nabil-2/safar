@@ -86,6 +86,11 @@
       check(dawn, 'First dawn missing from restored timeline')
       dawn.click()
       await until('prayer details', () => one('.tl-detail'))
+      check(
+        one('.selected-time strong').textContent === dawn.querySelector('.tl-time b').textContent,
+        'Altitude profile and prayer timetable have different times',
+      )
+      check(one('.tl-detail').textContent.includes('Unrounded time'), 'Missing crossing time')
       await tap('Compare paths')
       const table = await until('path comparison', () => one('.path-comparison table'))
       check(table.innerText.includes('5 of 5'), 'Incomplete comparison')

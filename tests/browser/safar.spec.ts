@@ -96,6 +96,39 @@ test('observer height, latitude, time, custom method and theme persist offline',
   await noOverflow(page)
 })
 
+test('a clustered prayer marker shows the rounded minute and selects the precise crossing', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await today(page)
+  const file = await page.request.get('./examples/sq25.json')
+  const journey = await file.json()
+  const dawn = journey.events.find((event: { key: string }) => event.key === 'fajr')
+  const utc = new Date(dawn.display).toISOString().slice(11, 16)
+  const exact = new Date(dawn.t).toISOString().slice(11, 19)
+  expect(utc).not.toBe(exact.slice(0, 5))
+  await tab(page, 'Saved trips').click()
+  await field(page, 'Restore journey').setInputFiles({
+    name: 'route.json',
+    mimeType: 'application/json',
+    buffer: await file.body(),
+  })
+  await expect(page.locator('.timeline')).toBeVisible()
+  await field(page, 'Timeline time zone').selectOption('utc')
+  const cluster = page.locator('.trip-map .grouped[title^="FRA"]')
+  await cluster.click()
+  const choice = page.locator('.map-stop-list button').filter({ hasText: 'Fajr' })
+  await expect(choice).toContainText(utc + ' UTC')
+  await choice.click()
+  await expect(page.locator('.tl-entry.selected .tl-time b')).toHaveText(utc)
+  await expect(page.locator('.tl-detail')).toContainText('Unrounded time · ' + exact + ' UTC')
+  await button(page, 'At point').click()
+  await expect(page.locator('.selected-time strong')).toHaveText(utc)
+  const selected = Number(await field(page, 'Position along journey').inputValue())
+  expect(Math.abs(selected - dawn.t)).toBeLessThan(5)
+  await noOverflow(page)
+})
+
 test('flight sequence, layover, route scrubbing, recalculate and offline saved trip', async ({
   page,
   context,

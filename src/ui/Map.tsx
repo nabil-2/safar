@@ -27,7 +27,10 @@ interface MapStop {
   name: string
   code?: string
   air?: boolean
+  /** Position on the physical track, before timetable rounding. */
   t?: number
+  /** Calendar minute for a prayer, using the journey's rules. */
+  display?: number
 }
 interface StopList {
   items: MapStop[]
@@ -112,6 +115,7 @@ function seek(map: L.Map, path: L.LatLng[], points: TrackPoint[], click: L.LatLn
 
 interface MapProps {
   legs?: Leg[]
+  twelve?: boolean
   alternatives?: TrackPoint[][]
   pins?: Place[]
   events?: Crossing[]
@@ -144,6 +148,7 @@ export default function RouteMap(props: MapProps) {
 function MapSheet({
   sheet,
   legs = emptyLegs,
+  twelve = false,
   alternatives = emptyAlternatives,
   pins = emptyPins,
   events = emptyEvents,
@@ -330,7 +335,7 @@ function MapSheet({
       if (!row) continue
       const k = row.leg.points.findIndex((p) => p.t >= e.t)
       const pt = atLon(e.point, (row.pts[k] ?? row.pts.at(-1)!).lng)
-      stops.push({ pt, name: names[e.key], t: e.t })
+      stops.push({ pt, name: names[e.key], t: e.t, display: e.display })
     }
     focus.current = () => {
       if (
@@ -420,12 +425,13 @@ function MapSheet({
           <div className="map-stop-list">
             {list.items.map((stop, i) => {
               const t = stop.t
+              const time = stop.display ?? t
               const info = (
                 <>
                   <span>{stop.name}</span>
-                  {t != null && (
+                  {time != null && (
                     <small>
-                      {dateLabel(t, 'UTC')} · {clock(t, 'UTC')} UTC
+                      {dateLabel(time, 'UTC')} · {clock(time, 'UTC', twelve)} UTC
                     </small>
                   )}
                 </>

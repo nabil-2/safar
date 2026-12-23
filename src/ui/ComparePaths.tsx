@@ -125,7 +125,7 @@ function Paths({
     <section className="path-comparison">
       {showTitle && <h3>{displayName(leg)}</h3>}
       <p>{view.header}</p>
-      <RouteMap className="compare-map" legs={current} alternatives={other} />
+      <RouteMap className="compare-map" legs={current} alternatives={other} twelve={twelve} />
       <div className="path-legend">
         <span>
           <i />

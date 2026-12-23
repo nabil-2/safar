@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 
-const release = 'https://github.com/nabil-2/safar/releases/download/v1.0.0/'
+const release = 'https://github.com/nabil-2/safar/releases/download/v1.0.1/'
 
 test('the installation guide, QR code and return to the planner work offline', async ({
   context,
@@ -37,8 +37,8 @@ test('the phone and tablet download page offers APK and IPA files and explains s
   await expect(page).toHaveURL(/download\.html$/)
   const apk = page.getByRole('link', { name: 'Download APK' })
   const ipa = page.getByRole('link', { name: 'Download IPA' })
-  await expect(apk).toHaveAttribute('href', release + 'Safar-1.0.0.apk')
-  await expect(ipa).toHaveAttribute('href', release + 'Safar-1.0.0.ipa')
+  await expect(apk).toHaveAttribute('href', release + 'Safar-1.0.1.apk')
+  await expect(ipa).toHaveAttribute('href', release + 'Safar-1.0.1.ipa')
   await expect(ipa).toHaveAccessibleDescription(/Unsigned/)
   await expect(page.locator('#apple')).toContainText('signature and provisioning')
   const install = await page

@@ -241,6 +241,9 @@ export function Timeline({
                   <span>
                     {clock(t, r.zone, twelve)} local · {clock(t, 'UTC', twelve)} UTC
                   </span>
+                  {e.t !== e.display && (
+                    <span>Unrounded time · {clock(e.t, 'UTC', twelve, true)} UTC</span>
+                  )}
                   <span>
                     {r.label}
                     {e.point.gap ? ' · Coverage gap' : ''}
@@ -300,9 +303,14 @@ export function Elevation({
     return { path: line('altitude'), ground: line('ground'), y }
   }, [legs, start, end])
   const { leg } = where(legs, at)
-  const local = atZone(point, leg)
+  // Selecting a prayer keeps the actual crossing on the altitude profile.
+  // Label it with the same calendar minute as the map, reminders and timeline.
+  const crossing =
+    events.find((e) => e.t === at && primaryEvent(e.key)) ?? events.find((e) => e.t === at)
+  const instant = crossing?.display ?? at
+  const local = crossing?.zone ?? atZone(point, leg)
   const zone = eventZone(legs, mode, local)
-  const t = clock(at, zone, prefs.twelve)
+  const t = clock(instant, zone, prefs.twelve)
   const inRange = now >= start && now <= end
   const next = nextCrossing(events, at)
   const jump = (t: number) => seek(clamp(t, start, end))
@@ -312,7 +320,8 @@ export function Elevation({
         <div className="selected-time">
           <strong>{t}</strong>
           <span>
-            {zoneLabel(at, zone)} · {dateLabel(at, zone)}
+            {crossing && names[crossing.key] + ' · '}
+            {zoneLabel(instant, zone)} · {dateLabel(instant, zone)}
           </span>
         </div>
         <span className="current-height">
@@ -488,7 +497,7 @@ export function Position({
           </span>
         </div>
         <p>
-          {displayName(leg)} · {dateLabel(at, zone)} · {clock(at, zone, prefs.twelve)} local
+          {displayName(leg)} · {dateLabel(at, zone)} · {clock(at, zone, prefs.twelve, true)} local
         </p>
         <p className="hint">
           {zone.replace(/_/g, ' ')} · {zoneLabel(at, zone)}
