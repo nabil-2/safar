@@ -31,6 +31,8 @@ interface TripsProps {
   trips: Journey[]
   setTrips: Dispatch<SetStateAction<Journey[]>>
   onSettings: () => void
+  reminderIds: string[]
+  openReminders?: (id: string) => void
   toast: (message: string) => void
   go: (dest: Page | `saved/${string}`) => void
   ready: boolean
@@ -371,6 +373,9 @@ export default function Trips(props: TripsProps) {
             lastTime(detail.legs)
           }
           journey={detail}
+          alertAt={saved ? Number(url.split('/')[2]) : undefined}
+          openReminders={props.openReminders}
+          remindersOn={props.reminderIds.includes(detail.id)}
           prefs={prefs}
           ready={ready}
           saved={!!saved}

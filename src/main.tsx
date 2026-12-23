@@ -1,6 +1,16 @@
 import { createRoot } from 'react-dom/client'
 import { lazy, Suspense, useState, useEffect, useRef } from 'react'
-import { Bookmark, CircleHelp, Clock3, Moon, Route, Settings2, Sun } from 'lucide-react'
+import {
+  Bell,
+  BellRing,
+  Bookmark,
+  CircleHelp,
+  Clock3,
+  Moon,
+  Route,
+  Settings2,
+  Sun,
+} from 'lucide-react'
 import { keepPrefs, preferences, savedTrips, type Prefs } from './storage/local'
 import { firstTime, lastTime } from './travel/path'
 import { installed } from './mobile/platform'
@@ -18,6 +28,7 @@ const LocationDialog = lazy(() =>
 )
 const Settings = lazy(() => import('./ui/Settings').then((m) => ({ default: m.Settings })))
 const Trips = lazy(() => import('./ui/Trips'))
+const Reminders = lazy(() => import('./mobile/Reminders'))
 const pages = {
   today: { text: 'Today', icon: Clock3 },
   plan: { text: 'Trip planner', icon: Route },
@@ -39,6 +50,9 @@ function App() {
   const [access, setAccess] = useState(false)
   const [notice, setNotice] = useState('')
   const [trips, setTrips] = useState<Journey[]>([])
+  const [loaded, setLoaded] = useState(false)
+  const [reminderTarget, setTarget] = useState<string>()
+  const [reminderIds, setReminders] = useState<string[]>([])
   const [autoDark, setAutoDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
   const night = prefs.theme === 'night' || (prefs.theme === 'system' && autoDark)
   const control = useOffline()
@@ -59,7 +73,10 @@ function App() {
       toast('A saved trip could not be opened. Restore it from a backup if needed.')
     window.addEventListener('safar-storage-warning', warning)
     void savedTrips()
-      .then(setTrips)
+      .then((items) => {
+        setTrips(items)
+        setLoaded(true)
+      })
       .catch(() => toast('Device storage unavailable. Download a copy of your trip.'))
     const mq = matchMedia('(prefers-color-scheme: dark)')
     const update = () => setAutoDark(mq.matches)
@@ -93,6 +110,8 @@ function App() {
   const active = trips.find(
     (j) => j.legs.length && firstTime(j.legs) <= Date.now() && lastTime(j.legs) >= Date.now(),
   )
+  const target =
+    page === 'saved' && trips.some((j) => url.split('/')[1] === j.id) ? url.split('/')[1] : 'daily'
 
   return (
     <>
@@ -115,6 +134,15 @@ function App() {
           <div className="tools">
             <OfflineBadge control={control} onClick={() => setAccess(true)} />
             <i />
+            {installed && loaded && (
+              <button
+                className="icon-btn"
+                aria-label="Prayer reminders"
+                onClick={() => setTarget(target)}
+              >
+                {reminderIds.includes(target) ? <BellRing /> : <Bell />}
+              </button>
+            )}
             <button
               className="icon-btn theme-btn"
               aria-label={night ? 'Switch to light mode' : 'Switch to dark mode'}
@@ -157,6 +185,8 @@ function App() {
               prefs={prefs}
               trips={trips}
               setTrips={setTrips}
+              reminderIds={reminderIds}
+              openReminders={installed && loaded ? setTarget : undefined}
               onSettings={() => openSettings('rules')}
               toast={toast}
               go={go}
@@ -182,6 +212,18 @@ function App() {
         )}
         {access && <OfflineDialog control={control} onClose={() => setAccess(false)} />}
       </Suspense>
+      {installed && loaded && (
+        <Suspense fallback={null}>
+          <Reminders
+            trips={trips}
+            prefs={prefs}
+            target={reminderTarget}
+            toast={toast}
+            close={() => setTarget(undefined)}
+            onActive={setReminders}
+          />
+        </Suspense>
+      )}
       <footer className="wrap site-footer">
         <span>Calculated on this device</span>
         <a href={installed ? 'https://nabil-2.github.io/safar/about.html' : './about.html'}>

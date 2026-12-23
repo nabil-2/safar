@@ -1299,7 +1299,7 @@ summary .arrow {
     -webkit-user-select: none;
     user-select: none;
   }
-  :root[data-device] :is(input, select, textarea) {
+  :root[data-device='ios'] :is(input, textarea, .form-field select) {
     font-size: 16px;
   }
 }

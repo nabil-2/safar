@@ -8,6 +8,8 @@ import type { Prefs } from '../storage/local'
 import { useState, useMemo, useRef, useEffect } from 'react'
 import {
   ArrowLeft,
+  Bell,
+  BellRing,
   Bookmark,
   Check,
   ChevronDown,
@@ -44,6 +46,9 @@ interface ViewProps {
   prefs: Prefs
   ready: boolean
   saved: boolean
+  alertAt?: number
+  openReminders?: (id: string) => void
+  remindersOn: boolean
   exists: boolean
   onBack: () => void
   onEdit: () => void
@@ -397,6 +402,13 @@ export default function JourneyView(props: ViewProps) {
     setShowSave(false)
     onSave({ ...journey, name: name.trim() }, copy)
   }
+  useEffect(() => {
+    const crossing = journey.events.find((e) => e.t === props.alertAt)
+    if (crossing) {
+      seek(crossing.t)
+      setPanel('timeline')
+    }
+  }, [props.alertAt, journey])
   const context = { at, mode, journey, prefs, seek }
   const uniqueLegs = legs.filter((l) => l.mode !== 'layover')
   const alternatives = legs.filter((l) => l.alternatives?.length)
@@ -437,6 +449,16 @@ export default function JourneyView(props: ViewProps) {
             {alternatives.length > 0 && (
               <button type="button" className="adjust-btn" onClick={() => compare(true)}>
                 <Waypoints size={15} /> Compare paths
+              </button>
+            )}
+            {saved && props.openReminders && (
+              <button
+                type="button"
+                className="adjust-btn"
+                onClick={() => props.openReminders?.(journey.id)}
+              >
+                {props.remindersOn ? <BellRing size={15} /> : <Bell size={15} />}{' '}
+                {props.remindersOn ? 'Reminders on' : 'Reminders'}
               </button>
             )}
           </div>
