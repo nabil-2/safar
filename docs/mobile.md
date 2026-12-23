@@ -6,7 +6,7 @@ Safar uses Capacitor to package the same TypeScript solar and journey calculator
 
 ## Android phones and tablets
 
-1. Download the [signed universal APK](https://github.com/nabil-2/safar/releases/download/v1.0.0/Safar-1.0.0.apk) on Android 8 or later. Use an up-to-date Android System WebView (105 or newer).
+1. Download the [signed universal APK](https://github.com/nabil-2/safar/releases/download/v1.0.1/Safar-1.0.1.apk) on Android 8 or later. Use an up-to-date Android System WebView (105 or newer).
 2. Open the file in Downloads. If prompted, [allow this browser or file manager to install apps](https://developer.android.com/distribute/marketing-tools/alternative-distribution#unknown-sources). Tap **Install**. You can remove this permission after installation. Device policies can restrict installation.
 3. For an update, install the new APK over the existing copy. Keep the same app ID and signing certificate to retain app data. Back up trips before switching to a different signing identity or uninstalling.
 
@@ -16,11 +16,11 @@ The release certificate’s SHA-256 fingerprint is
 A0:AA:CB:57:4F:A2:2E:2A:3E:94:3B:C7:33:33:32:F8:FB:4A:4E:00:6C:74:48:CE:17:03:7F:2F:B1:6F:2F:D6
 ```
 
-This identifies the signer. Each APK has a separate file checksum. To see the signer with the Android SDK, run `apksigner verify --verbose --print-certs Safar-1.0.0.apk`.
+This identifies the signer. Each APK has a separate file checksum. To see the signer with the Android SDK, run `apksigner verify --verbose --print-certs Safar-1.0.1.apk`.
 
 ## iPhone and iPad
 
-The [IPA](https://github.com/nabil-2/safar/releases/download/v1.0.0/Safar-1.0.0.ipa) is an **unsigned arm64 device build** for iOS and iPadOS 16.4 or later. Apple requires a signature and provisioning for the target device. Downloading the file in Safari saves it to Files. Choose one of these installation paths.
+The [IPA](https://github.com/nabil-2/safar/releases/download/v1.0.1/Safar-1.0.1.ipa) is an **unsigned arm64 device build** for iOS and iPadOS 16.4 or later. Apple requires a signature and provisioning for the target device. Downloading the file in Safari saves it to Files. Choose one of these installation paths.
 
 - **AltStore Classic**. Follow the [AltStore Classic guide](https://faq.altstore.io/altstore-classic/your-altstore) to set it up with your own Mac or PC. Allow for the signing tool’s own system requirements. In **My Apps**, tap **+**, choose the IPA and follow the prompts. The [download page](https://nabil-2.github.io/safar/download.html#apple) can also open the IPA in AltStore Classic. To follow Safar releases, add `https://nabil-2.github.io/safar/altstore.json` under **Sources**.
 - **Xcode on a Mac**. Follow the build instructions below, open the App target, select **Signing & Capabilities** and enable automatic signing. Choose your own team and a unique bundle identifier you can register. Select your connected device, enable Developer Mode if prompted and run the App scheme.
@@ -78,7 +78,7 @@ The [manual iOS build](../.github/workflows/ios-manual.yml) uses a macOS runner.
 
 ### Verify downloads and releases
 
-To check a download against the published [SHA256SUMS](https://github.com/nabil-2/safar/releases/download/v1.0.0/SHA256SUMS), compare the matching line with `shasum -a 256 Safar-1.0.0.ipa` or `sha256sum Safar-1.0.0.apk`. On Windows, use `Get-FileHash -Algorithm SHA256` with the file path.
+To check a download against the published [SHA256SUMS](https://github.com/nabil-2/safar/releases/download/v1.0.1/SHA256SUMS), compare the matching line with `shasum -a 256 Safar-1.0.1.ipa` or `sha256sum Safar-1.0.1.apk`. On Windows, use `Get-FileHash -Algorithm SHA256` with the file path.
 
 For release testing, run the web build, place both packages in `mobile-out/` and run the checks below with Python 3 and the Android tools in PATH. The checker reads the Android signature, inspects the iOS device executable and privacy manifest, and compares packaged code, data and artwork to the production build. Use `--official` only for the Safar release certificate. Update the [AltStore Classic source](../public/altstore.json) for each new IPA before passing `--source`.
 
@@ -89,13 +89,15 @@ python3 tools/check-mobile.py mobile-out --official --source public/altstore.jso
 
 For a new release, increment the version and build numbers in both platform projects and `package.json`. Update the website and [AltStore metadata](https://faq.altstore.io/developers/make-a-source). Publish the verified APK, unsigned IPA and SHA256SUMS as GitHub release assets. Test the public links before announcing a build.
 
-## Verification for version 1.0.0
+## Verification for version 1.0.1
 
-The [source snapshot for the packages](https://github.com/nabil-2/safar/tree/5fd95f9790a5c1d2e72dddcf0cf00eb76e9d5edc) is pinned separately from the website. Use that snapshot for the build comparison. The website contains newer installation text, QR code styling and screenshots. To verify the listing as well, pass the path to the current `public/altstore.json` from `main`.
+The [source snapshot for the packages](https://github.com/nabil-2/safar/tree/8ed21ee928a523e6a46f79889ec23b278d480a6a) is pinned separately from the website. Use that snapshot for the build comparison. The website also includes the package’s size and checksum in the AltStore listing and an updated Android tablet screenshot. To verify the listing as well, pass the path to the current `public/altstore.json` from `main`.
 
-The signed APK was installed in airplane mode on Android 13 tablet and Android 16 phone emulators. The tablet planned a connection in Frankfurt using the bundled archives. The phone imported a backup, saved the itinerary and scheduled six local reminders.
+Testing started with 1.0.0 in airplane mode on Android 13 tablet and Android 16 phone emulators. The tablet planned a connection in Frankfurt using the bundled archives. The phone imported a backup, saved the itinerary and scheduled six local reminders. Upgrading the phone to the signed 1.0.1 APK preserved the trip and all six reminders. The map, altitude chart and timetable agreed on the prayer minute.
 
-The [Apple build and simulator run](https://github.com/nabil-2/safar/actions/runs/51403200627) produced a device IPA and independently exercised iPhone and iPad simulators with external requests blocked. Each saved SQ25 from New York to Singapore via Frankfurt, reopened the app, compared the restored timeline and checked five historical flight paths. These checks cover emulated devices. Physical-device signing and installation on Apple hardware have not been tested.
+The fresh installation test used an Android 13 tablet emulator in airplane mode. Opening the 1.0.1 APK from Downloads launched the Android installer. Safar imported the [sample backup](https://nabil-2.github.io/safar/examples/sq25.json), saved the itinerary and reopened it after an app restart. The tablet exported both the offline travel file and a one-page PDF. Opening the travel file in a separate offline browser showed both Fajr crossings (06:19 and 21:55 UTC) with coordinates, elevations and path comparisons. The file made no network requests.
+
+The [Apple build and simulator run](https://github.com/nabil-2/safar/actions/runs/51407766696) produced a device IPA and independently exercised iPhone and iPad simulators with external requests blocked. Each saved SQ25 from New York to Singapore via Frankfurt, reopened the app, compared the restored timeline and checked five historical flight paths. These checks cover emulated devices. Physical-device signing and installation on Apple hardware have not been tested.
 
 | [iPhone itinerary](../public/screenshots/iphone-journey.jpg) | [iPad itinerary](../public/screenshots/ipad-journey.jpg) |
 | --- | --- |

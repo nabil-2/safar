@@ -47,6 +47,8 @@ For continuous light or darkness, the default interpolates missing events betwee
 
 The [route solver](../src/travel/events.ts) looks for an instant when the traveller's time and a prayer boundary at their current coordinates and height agree. It compares unrounded UTC instants, choosing the closest solar cycle when the date changes. Local clocks and rounding are applied for display. A time zone change alone cannot create a prayer crossing.
 
+The map, timeline and altitude chart display a selected prayer using the rounding rule from the trip settings. The map popup uses UTC. The timeline and chart use your chosen clock. Expand a prayer to see its unrounded UTC time down to the second. Safar uses the unrounded crossing to place the marker and read its altitude, since a plane can travel several kilometres in one minute.
+
 The solver samples every minute while moving and every 30 minutes at a layover. It also checks the endpoints, significant changes in effective height, gaps and transitions into or out of a layover. Between samples the path uses great-circle interpolation and time-weighted heights. A sign change is refined by a safeguarded secant search, targeting a difference below 20 milliseconds or a bracket of 50 milliseconds. These are numerical stopping criteria. Very brief reversals within a sample interval can be missed, and a sparse track can shift a time by many minutes.
 
 Climbing just after sunset can reveal the Sun again. Safar retains the reverse crossing and the later sunset. If the locally selected calculation rule changes abruptly and the residual exceeds a second, the timeline marks a rule change. Only forward starts and sunrise go into a calendar export.

@@ -8,8 +8,8 @@ Safar calculates Islamic prayer times for a place or a moving traveller. The Sun
 
 [Download for phones and tablets](https://nabil-2.github.io/safar/download.html) · [Installation and builds](docs/mobile.md) · [Release files and checksums](https://github.com/nabil-2/safar/releases/latest)
 
-- **Android 8 or later** — [Signed APK](https://github.com/nabil-2/safar/releases/download/v1.0.0/Safar-1.0.0.apk) for phones and tablets. Keep Android System WebView up to date.
-- **iOS and iPadOS 16.4 or later** — [Device IPA](https://github.com/nabil-2/safar/releases/download/v1.0.0/Safar-1.0.0.ipa). The file is unsigned. [Personal signing](docs/mobile.md#iphone-and-ipad) is required to install it.
+- **Android 8 or later** — [Signed APK](https://github.com/nabil-2/safar/releases/download/v1.0.1/Safar-1.0.1.apk) for phones and tablets. Keep Android System WebView up to date.
+- **iOS and iPadOS 16.4 or later** — [Device IPA](https://github.com/nabil-2/safar/releases/download/v1.0.1/Safar-1.0.1.ipa). The file is unsigned. [Personal signing](docs/mobile.md#iphone-and-ipad) is required to install it.
 - **Web** — [Open Safar](https://nabil-2.github.io/safar/), wait for **Offline ready** and install it from your browser. On iPhone and iPad, use Safari’s **Share → Add to Home Screen**.
 
 Both device packages include the offline maps, terrain, cities, airports and flight archives. Open the bell to set local prayer reminders for your selected place or a saved journey. The browser has separate storage. Move trips between installations with **Safar backup** and **Saved trips → Import backup**.
