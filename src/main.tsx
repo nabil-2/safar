@@ -28,7 +28,7 @@ const LocationDialog = lazy(() =>
 )
 const Settings = lazy(() => import('./ui/Settings').then((m) => ({ default: m.Settings })))
 const Trips = lazy(() => import('./ui/Trips'))
-const Reminders = lazy(() => import('./mobile/Reminders'))
+const Reminders = lazy(() => import('./mobile/ReminderPanel'))
 const pages = {
   today: { text: 'Today', icon: Clock3 },
   plan: { text: 'Trip planner', icon: Route },
