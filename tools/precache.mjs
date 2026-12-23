@@ -17,7 +17,11 @@ const tracks = files.filter((f) => /^data\/flights\/\d+\.bin$/.test(f))
 const summer = files.filter((f) => /^data\/flights\/07\/\d+\.bin$/.test(f))
 const times = files.filter((f) => /^data\/times\/\d+\.bin$/.test(f))
 const optional = new Set([...tracks, ...summer, ...times])
-const core = files.filter((f) => !optional.has(f) && !f.startsWith('screenshots/'))
+// The install guide and its QR code can be opened from an offline browser.
+// Only the AltStore listing needs the extra iPhone and iPad gallery images.
+const core = files.filter(
+  (f) => !optional.has(f) && !/^screenshots\/(iphone|ipad)-.+\.jpg$/.test(f),
+)
 async function version(paths) {
   const hash = createHash('sha256')
   for (const name of paths) hash.update(name).update(await readFile('dist/' + name))

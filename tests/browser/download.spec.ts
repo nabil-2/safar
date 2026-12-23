@@ -2,6 +2,27 @@ import { test, expect } from '@playwright/test'
 
 const release = 'https://github.com/nabil-2/safar/releases/download/v1.0.0/'
 
+test('the installation guide, QR code and return to the planner work offline', async ({
+  context,
+  page,
+}) => {
+  await page.goto('./')
+  await expect(page.locator('.offline-badge.is-ready')).toBeVisible({ timeout: 40000 })
+  await context.setOffline(true)
+  await page.getByRole('link', { name: 'Get app for Android, iPhone and iPad' }).click()
+  await expect(page.getByRole('heading', { name: 'Download Safar' })).toBeVisible()
+  await expect(page.locator('.verify-row')).toContainText('require internet')
+  await expect(page.locator('img')).toHaveCount(4)
+  await expect
+    .poll(() =>
+      page.evaluate(() => Array.from(document.images).every((image) => image.naturalWidth > 0)),
+    )
+    .toBe(true)
+  await page.getByRole('link', { name: 'Safar home' }).click()
+  await page.getByRole('navigation').getByRole('link', { name: 'Trip planner' }).click()
+  await expect(page.getByRole('button', { name: 'Multi-city' })).toBeVisible()
+})
+
 test('the phone and tablet download page offers APK and IPA files and explains signing', async ({
   page,
 }) => {
