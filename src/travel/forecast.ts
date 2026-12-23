@@ -31,6 +31,7 @@ export interface History {
   gaps: number
   gapMS: number
   dropped: number
+  belowTerrain?: number
 }
 
 export function median(values: number[]) {
@@ -133,11 +134,21 @@ export function cleanTrack(input: ObservationSet): History | null {
   let gapMS = 0,
     gaps = 0
   const points: TrackPoint[] = []
+  let belowTerrain = 0
   function append(p: Observation, altitude: number) {
-    const ground =
-      p.ground != null && Number.isFinite(p.ground) && p.ground >= -500 && p.ground <= 9000
-        ? p.ground
-        : elevation(p)
+    // Prefer surveyed airport elevations to a coarse DEM at the runway.
+    // Residual pressure error can put even good departure fixes underground.
+    const airport = distance(p, from) < 3 ? from : distance(p, to) < 3 ? to : undefined
+    const ground = Math.round(
+      airport?.ground ??
+        (p.ground != null && Number.isFinite(p.ground) && p.ground >= -500 && p.ground <= 9000
+          ? p.ground
+          : elevation(p)),
+    )
+    if (altitude < ground) {
+      altitude = ground
+      belowTerrain++
+    }
     points.push({
       lat: p.lat,
       lon: p.lon,
@@ -181,6 +192,7 @@ export function cleanTrack(input: ObservationSet): History | null {
     gaps,
     gapMS,
     dropped,
+    belowTerrain,
   }
 }
 
@@ -284,6 +296,8 @@ export function flightFromHistory(
     if (used.length < 3) notes.push('Few comparable flights. Timing and altitude are less certain.')
   } else
     notes.push('Times run from the first to the last airborne position. They exclude gate time.')
+  if (chosen.belowTerrain)
+    notes.push('Heights below the estimated terrain were raised to ground level.')
   if (chosen.gaps)
     notes.push(
       'Dotted track sections bridge missing observations. Height and position there are estimates.',

@@ -190,3 +190,62 @@ export async function routeTerrain(points: Coordinate[], detailed: boolean, sign
       : 'Terrain unavailable. Ground estimates use sea level.'
   return { read: tiles.read, note }
 }
+
+/** BRouter's rail profile follows mapped tracks, independent of published
+ * services. Its speed model is unsuitable for a railway timetable. */
+export async function railRoute(stops: Place[], signal?: AbortSignal): Promise<Road> {
+  if (stops.length < 2 || !stops.every(validPoint))
+    throw new Error('Choose a start and destination.')
+  const pairs = stops.map((p) => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join('|')
+  const url =
+    'https://brouter.de/brouter?' +
+    new URLSearchParams({ lonlats: pairs, profile: 'rail', alternativeidx: '0', format: 'geojson' })
+  const result = await fetch(url, { signal: timeout(55000, signal) })
+  if (!result.ok)
+    throw new Error(
+      'Rail route unavailable. Pin the stations more precisely or use straight segments.',
+    )
+  const data = (await result.json()) as {
+    features?: {
+      geometry: { coordinates: [number, number][] }
+      properties: { 'track-length': string }
+    }[]
+  }
+  const track = data.features?.[0]
+  if (!track?.geometry.coordinates?.length)
+    throw new Error('No mapped rail path. Try stations or straight segments.')
+  const length = Number(track.properties['track-length'])
+  if (!Number.isFinite(length) || length <= 0) throw new Error('Choose distinct rail stations.')
+  const road: Road = {
+    distance: length,
+    duration: Math.round((length / 135) * 3.6),
+    geometry: track.geometry,
+    legs: [],
+  }
+  const coords = geometry(road)
+  if (distance(coords[0], stops[0]) > 5 || distance(coords.at(-1)!, stops.at(-1)!) > 5)
+    throw new Error('One of these pins is far from a rail track. Choose stations.')
+  return road
+}
+export function railLeg(
+  road: Road,
+  stops: Place[],
+  start: number,
+  end: number,
+  height: number,
+  read: (p: Coordinate) => number,
+  note: string,
+): Leg {
+  const path = roadLeg(road, stops, start, end, height, 'road', read, note)
+  return {
+    ...path,
+    mode: 'rail',
+    source: 'railway',
+    label: 'Railway',
+    directions: undefined,
+    notes: [
+      'Estimated path on mapped tracks from BRouter. Time is spread by distance. Add separate legs for scheduled stops.',
+      note,
+    ],
+  }
+}

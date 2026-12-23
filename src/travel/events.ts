@@ -13,6 +13,7 @@ export const travelKeys: EventKey[] = [
   'ishraq',
   'dahwa',
   'istiwa',
+  'transit',
   'dhuhr',
   'asr',
   'asr1',
@@ -27,6 +28,7 @@ export const travelKeys: EventKey[] = [
   'third',
   'half',
   'lastThird',
+  'midnight',
 ]
 
 interface Sample {

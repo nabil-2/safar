@@ -11,3 +11,5 @@ coverage/
 __pycache__/
 
 .cache/
+public/travel-script.js
+public/notices.txt

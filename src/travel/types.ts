@@ -33,7 +33,8 @@ export const modeNames: Record<Mode, string> = {
   track: 'Track',
   layover: 'Layover',
 }
-export type Source = 'recorded' | 'forecast' | 'airports' | 'osrm' | 'waypoints' | 'import' | 'wait'
+export type Source =
+  'recorded' | 'forecast' | 'airports' | 'osrm' | 'railway' | 'waypoints' | 'import' | 'wait'
 export interface Maneuver {
   t: number
   instruction: string

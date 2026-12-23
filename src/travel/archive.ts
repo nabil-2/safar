@@ -210,6 +210,17 @@ function pairFilter(point: Place, mode: 'start' | 'end') {
   }
 }
 
+/** The remote service indexes prefixes. Exclude every valid continuation
+ * before pagination so a query for UAE2 isn't crowded out by UAE20, UAE2X
+ * and longer callsigns. Validate exact matches again after decoding. */
+export function callsignFilter(call: string) {
+  const match = { callsign_prefix: call }
+  if (call.length >= 8) return match
+  const rest = Array.from('0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', (s) => ({
+    callsign_prefix: call + s,
+  }))
+  return { and: [match, { not: { or: rest } }] }
+}
 export async function onlineSearch(q: FlightQuery, dir: Directory, signal?: AbortSignal) {
   const coverage = await archiveRange(signal)
   const date = Date.parse(q.date + 'T00:00Z')
@@ -218,16 +229,16 @@ export async function onlineSearch(q: FlightQuery, dir: Directory, signal?: Abor
     throw new Error('The online archive begins on ' + coverage.first_date + '.')
   const call = asCallsign(q.number)
   if (!call && !(q.from && q.to)) throw new Error('Enter a flight number or both airports.')
-  if (call && !/^[A-Z]{3}\d[A-Z0-9]{0,4}$/.test(call))
+  if (call && !/^[A-Z]{3}[A-Z0-9]{1,5}$/.test(call))
     throw new Error('Try the three-letter operating callsign or search by both airports.')
   const match = call
-    ? { callsign_prefix: call }
+    ? callsignFilter(call)
     : { and: [pairFilter(q.from!, 'start'), pairFilter(q.to!, 'end')] }
   const options = {
     match,
     window_days: 7,
     end_date: new Date(Math.min(last + DAY, date + DAY + 14 * HOUR)).toISOString(),
-    limit: call ? 100 : 24,
+    limit: call ? 32 : 24,
     include_path: true,
   }
   const response = await fetch(root + 'query', {

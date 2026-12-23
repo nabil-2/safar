@@ -1,0 +1,194 @@
+import { createRoot } from 'react-dom/client'
+import { lazy, Suspense, useState, useEffect, useRef } from 'react'
+import { Bookmark, CircleHelp, Clock3, Moon, Route, Settings2, Sun } from 'lucide-react'
+import { keepPrefs, preferences, savedTrips, type Prefs } from './storage/local'
+import { firstTime, lastTime } from './travel/path'
+import type { Journey } from './travel/types'
+import { Today } from './ui/Today'
+import { Logo, Wait } from './ui/common'
+import { OfflineBadge, OfflineDialog, useOffline } from './ui/Offline'
+import type { SettingsTab } from './ui/Settings'
+import './ui/base.css'
+import './ui/daily.css'
+import './ui/travel.css'
+
+const LocationDialog = lazy(() =>
+  import('./ui/Location').then((m) => ({ default: m.LocationDialog })),
+)
+const Settings = lazy(() => import('./ui/Settings').then((m) => ({ default: m.Settings })))
+const Trips = lazy(() => import('./ui/Trips'))
+const pages = {
+  today: { text: 'Today', icon: Clock3 },
+  plan: { text: 'Trip planner', icon: Route },
+  saved: { text: 'Saved trips', icon: Bookmark },
+}
+export type Page = keyof typeof pages
+function route(): Page {
+  const part = window.location.hash.slice(1).split('/')[0]
+  return part === 'plan' || part === 'saved' ? part : 'today'
+}
+
+function App() {
+  const [page, setPage] = useState<Page>(route)
+  const [url, setUrl] = useState(location.hash)
+  const [started, start] = useState(page !== 'today')
+  const [prefs, setPrefs] = useState(preferences)
+  const [config, openSettings] = useState<SettingsTab>()
+  const [place, setPlace] = useState(false)
+  const [access, setAccess] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [trips, setTrips] = useState<Journey[]>([])
+  const [autoDark, setAutoDark] = useState(() => matchMedia('(prefers-color-scheme: dark)').matches)
+  const night = prefs.theme === 'night' || (prefs.theme === 'system' && autoDark)
+  const control = useOffline()
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  function toast(message: string) {
+    setNotice(message)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => setNotice(''), 4200)
+  }
+  useEffect(() => {
+    function navigate() {
+      setPage(route())
+      setUrl(location.hash)
+      if (route() !== 'today') start(true)
+      window.scrollTo({ top: 0 })
+    }
+    void savedTrips()
+      .then(setTrips)
+      .catch(() => toast('Device storage unavailable. Download a copy of your trip.'))
+    const mq = matchMedia('(prefers-color-scheme: dark)')
+    const update = () => setAutoDark(mq.matches)
+    mq.addEventListener('change', update)
+    window.addEventListener('hashchange', navigate)
+    return () => {
+      mq.removeEventListener('change', update)
+      window.removeEventListener('hashchange', navigate)
+    }
+  }, [])
+  useEffect(() => {
+    document.documentElement.dataset.theme = night ? 'night' : 'day'
+    document
+      .querySelector('meta[name=theme-color]')
+      ?.setAttribute('content', night ? '#102323' : '#f6f7f4')
+  }, [night])
+  function apply(v: Prefs) {
+    setPrefs(v)
+    if (!keepPrefs(v)) toast('Settings apply only to this session. Storage is unavailable.')
+  }
+  const go = (dest: Page | `saved/${string}`) => {
+    window.location.hash = dest
+  }
+  const active = trips.find(
+    (j) => j.legs.length && firstTime(j.legs) <= Date.now() && lastTime(j.legs) >= Date.now(),
+  )
+
+  return (
+    <>
+      <header className="top">
+        <div className="wrap header-inner">
+          <a className="logo-link" href="#today" aria-label="Safar home">
+            <Logo />
+          </a>
+          <nav className="nav" aria-label="Main navigation">
+            {(Object.keys(pages) as Page[]).map((k) => {
+              const { icon: Icon, text } = pages[k]
+              return (
+                <a key={k} href={'#' + k} aria-current={page === k ? 'page' : undefined}>
+                  <Icon size={18} />
+                  {text}
+                </a>
+              )
+            })}
+          </nav>
+          <div className="tools">
+            <OfflineBadge control={control} onClick={() => setAccess(true)} />
+            <i />
+            <button
+              className="icon-btn theme-btn"
+              aria-label={night ? 'Switch to light mode' : 'Switch to dark mode'}
+              onClick={() => apply({ ...prefs, theme: night ? 'day' : 'night' })}
+            >
+              {night ? <Sun /> : <Moon />}
+            </button>
+            <button
+              className="icon-btn"
+              aria-label="Settings"
+              title="Settings"
+              onClick={() => openSettings('rules')}
+            >
+              <Settings2 />
+            </button>
+          </div>
+        </div>
+      </header>
+      {page === 'today' && (
+        <Today
+          prefs={prefs}
+          onSettings={() => openSettings('rules')}
+          onPlace={() => setPlace(true)}
+          onPlan={() => go('plan')}
+          onTrip={active ? () => go(`saved/${active.id}`) : undefined}
+        />
+      )}
+      <Suspense
+        fallback={
+          <div className="wrap loading">
+            <Wait>Opening Safar</Wait>
+          </div>
+        }
+      >
+        {started && (
+          <div hidden={page === 'today'}>
+            <Trips
+              page={page}
+              url={url}
+              prefs={prefs}
+              trips={trips}
+              setTrips={setTrips}
+              onSettings={() => openSettings('rules')}
+              toast={toast}
+              go={go}
+              ready={control.state.ready === true}
+            />
+          </div>
+        )}
+        {config && (
+          <Settings
+            initial={config}
+            prefs={prefs}
+            onApply={apply}
+            onClose={() => openSettings(undefined)}
+          />
+        )}
+        {place && (
+          <LocationDialog
+            current={prefs.place}
+            feet={prefs.feet}
+            onClose={() => setPlace(false)}
+            onSelect={(v) => apply({ ...prefs, place: v })}
+          />
+        )}
+        {access && <OfflineDialog control={control} onClose={() => setAccess(false)} />}
+      </Suspense>
+      <footer className="wrap site-footer">
+        <span>Calculated on this device</span>
+        <a href="./about.html">
+          <CircleHelp size={15} />
+          About Safar
+        </a>
+        <button onClick={() => openSettings('about')}>Privacy & sources</button>
+        <button onClick={() => setAccess(true)}>Offline access</button>
+        <a href="https://github.com/nabil-2/safar" target="_blank" rel="noreferrer">
+          GitHub
+        </a>
+      </footer>
+      {notice && (
+        <div role="status" className="toast">
+          {notice}
+        </div>
+      )}
+    </>
+  )
+}
+createRoot(document.getElementById('root')!).render(<App />)

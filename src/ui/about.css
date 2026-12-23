@@ -1,0 +1,319 @@
+.intro-bar,
+.intro-bar nav,
+.intro-links,
+.features,
+.demo,
+.intro-grid {
+  display: flex;
+  align-items: center;
+}
+.intro-bar {
+  min-height: 77px;
+  justify-content: space-between;
+  gap: 22px;
+}
+.intro-bar .brand {
+  text-decoration: none;
+  padding-top: 5px;
+}
+.intro-bar img {
+  margin-top: -6px;
+  border-radius: 11px;
+}
+.intro-bar nav {
+  gap: 32px;
+}
+.intro-bar nav a {
+  text-decoration: none;
+  color: var(--muted);
+  font-weight: 550;
+  font-size: 14px;
+}
+.intro-bar nav a:hover {
+  color: var(--accent);
+}
+.intro a {
+  font-weight: 630;
+  text-decoration: none;
+}
+.intro a:hover {
+  text-decoration: underline;
+}
+.intro .primary:hover {
+  text-decoration: none;
+}
+.intro .primary {
+  padding-inline: 22px;
+  gap: 16px;
+  min-height: 47px;
+  font-size: 15px;
+}
+.intro-hero {
+  background:
+    linear-gradient(90deg, #103638e8, #143d43ae 35%, #122f3505 79%),
+    url('/art/viaduct.webp') center 54% / cover;
+  background-color: #1d5957;
+  min-height: 470px;
+  border-radius: 26px;
+  color: white;
+  display: flex;
+  align-items: center;
+  padding: clamp(35px, 5.1vw, 75px);
+}
+.intro-hero h1 {
+  font-size: clamp(54px, 6.3vw, 84px);
+  font-weight: 480;
+  line-height: 1.04;
+  letter-spacing: -0.043em;
+}
+.intro-hero p {
+  color: #f5fcf9;
+  max-width: 415px;
+  font-size: 18px;
+  line-height: 1.55;
+  margin: 20px 0 30px;
+}
+.intro-hero .primary {
+  background: #fff2d6;
+  color: #124945;
+}
+.intro-hero .primary:hover {
+  background: #ffe5af;
+}
+.intro-hero .primary span,
+.intro .primary span {
+  font-size: 20px;
+}
+.features {
+  gap: clamp(28px, 5vw, 75px);
+  margin: 65px auto;
+  padding-inline: 4%;
+  align-items: flex-start;
+}
+.features > div,
+.demo > div,
+.intro-grid > div {
+  flex: 1;
+  min-width: 0;
+}
+.features svg {
+  width: 35px;
+  height: 35px;
+  stroke: var(--accent);
+  stroke-width: 1.8;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  margin-bottom: 18px;
+}
+.features h2 {
+  margin-bottom: 10px;
+}
+.features p,
+.demo p,
+.intro-grid p {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #52686a;
+}
+.demo,
+.intro-grid {
+  padding: 5%;
+  gap: 8%;
+}
+.demo {
+  background: #e8f0eb;
+  border-radius: 24px;
+}
+.demo-text h2,
+.intro-grid h2 {
+  font-size: clamp(34px, 3.8vw, 48px);
+  margin: 14px 0 18px;
+  font-weight: 490;
+}
+.demo-text p,
+.intro-grid p {
+  margin-bottom: 16px;
+}
+.overline {
+  font-size: 12px;
+  color: var(--accent);
+  font-weight: 720;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+}
+.demo-card {
+  overflow: hidden;
+  box-shadow: 0 12px 35px #0e463b11;
+}
+.sunset {
+  background:
+    linear-gradient(90deg, #173042bd, #172b3b20),
+    url('/art/strait.webp') 74% center/cover,
+    #173042;
+  padding: 42px 28px;
+  color: #fff;
+  text-shadow: 0 2px 6px #121e33b0;
+}
+.sunset span {
+  font-size: 16px;
+  font-weight: 600;
+  display: block;
+}
+.sunset output {
+  display: block;
+  font: 480 65px/1 var(--title);
+  color: #ffeac4;
+  letter-spacing: -0.05em;
+  margin: 19px 0 1px;
+}
+.height-range {
+  padding: 22px 26px;
+}
+.height-range input {
+  margin: 19px 0 8px;
+}
+.height-range b {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.intro-grid {
+  align-items: flex-start;
+}
+.intro-grid h2 {
+  font-size: clamp(31px, 3vw, 39px);
+}
+.intro-grid ol {
+  list-style: none;
+  padding: 0;
+  counter-reset: number;
+  margin: 0 0 24px;
+}
+.intro-grid li {
+  counter-increment: number;
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 10px;
+  margin-bottom: 16px;
+  line-height: 1.6;
+  font-size: 16px;
+  color: #52686a;
+}
+.intro-grid li:before {
+  content: counter(number);
+  background: var(--tint-strong);
+  color: var(--accent);
+  border-radius: 50%;
+  font-weight: 650;
+  font-size: 14px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+}
+.intro-links {
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+.site-footer {
+  border-top: 1px solid var(--line);
+  padding-bottom: 28px;
+}
+@media (max-width: 820px) {
+  .intro-bar nav {
+    gap: 18px;
+  }
+  .intro-hero {
+    min-height: 385px;
+  }
+  .features {
+    gap: 18px;
+    padding: 0 10px;
+    margin: 40px 0;
+  }
+  .demo,
+  .intro-grid {
+    gap: 5%;
+    padding: 4%;
+  }
+  .demo p,
+  .features p,
+  .intro-grid p,
+  .intro-grid li {
+    font-size: 15px;
+  }
+}
+@media (max-width: 720px) {
+  .intro-bar nav {
+    display: none;
+  }
+  .intro-bar {
+    min-height: 66px;
+  }
+  .intro-bar .primary {
+    min-height: 38px;
+    padding: 8px 14px;
+  }
+  .intro-bar img {
+    width: 33px;
+    height: 33px;
+  }
+  .intro-hero {
+    padding: 28px 20px;
+    align-items: flex-end;
+    min-height: 425px;
+    border-radius: 19px;
+    background:
+      linear-gradient(10deg, #0e3135ed 4%, #0e3336a8 50%, transparent 86%),
+      url('/art/viaduct.webp') 75% center/cover;
+  }
+  .intro-hero h1 {
+    font-size: clamp(36px, 10.5vw, 58px);
+    letter-spacing: -0.05em;
+  }
+  .intro-hero p {
+    margin: 14px 0 20px;
+    font-size: 16px;
+  }
+  .features,
+  .demo,
+  .intro-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .features > div {
+    display: grid;
+    grid-template-columns: 33px 1fr;
+    gap: 4px 14px;
+    align-items: start;
+  }
+  .features svg {
+    width: 28px;
+    height: 28px;
+  }
+  .features h2 {
+    font-size: 26px;
+    margin: 4px 0 0;
+  }
+  .features p {
+    grid-column: 2;
+    margin-top: -13px;
+  }
+  .demo {
+    padding: 24px 16px;
+  }
+  .sunset {
+    padding: 26px 18px;
+  }
+  .height-range {
+    padding: 18px;
+  }
+  .intro-grid {
+    padding: 40px 10px 35px;
+    gap: 36px;
+  }
+  .site-footer {
+    padding-bottom: calc(20px + var(--safe));
+  }
+}
