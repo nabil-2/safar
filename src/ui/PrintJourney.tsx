@@ -66,7 +66,7 @@ export const PrintJourney = memo(function PrintJourney({
       ? modeChoices[mode]
       : modeChoices[mode] + ' · ' + eventZone(legs, mode, 'UTC').replaceAll('_', ' ')
   return (
-    <article className="print-itinerary">
+    <article className={rows.length > 11 ? 'print-itinerary compact-print' : 'print-itinerary'}>
       <div className="print-heading">
         <div>
           <h2>{journey.name}</h2>

@@ -249,7 +249,13 @@ export default function Planner({
                 )
               })}
               {journey.error && <Notice kind="bad">{journey.error}</Notice>}
-              {!review && (
+              {!review && input && (
+                <button className="text-btn" onClick={() => resetForm(mode, false)}>
+                  <X size={15} />
+                  Cancel new leg
+                </button>
+              )}
+              {!review && !input && (
                 <>
                   <button
                     disabled={!!journey.error}
@@ -258,23 +264,16 @@ export default function Planner({
                   >
                     See prayer times <ArrowRight size={17} />
                   </button>
-                  {input ? (
-                    <button className="text-btn" onClick={() => resetForm(mode, false)}>
-                      <X size={15} />
-                      Cancel new leg
-                    </button>
-                  ) : (
-                    <button
-                      className="secondary"
-                      onClick={() => {
-                        resetForm()
-                        showForm()
-                      }}
-                    >
-                      <Plus size={16} />
-                      Add another leg
-                    </button>
-                  )}
+                  <button
+                    className="secondary"
+                    onClick={() => {
+                      resetForm()
+                      showForm()
+                    }}
+                  >
+                    <Plus size={16} />
+                    Add another leg
+                  </button>
                 </>
               )}
               {draft.rules && (

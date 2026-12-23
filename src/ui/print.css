@@ -144,10 +144,18 @@
   .print-fine p {
     margin: 1mm 0;
   }
+  .compact-print img {
+    max-height: 41mm;
+    margin-inline: auto;
+  }
+  .compact-print > table td {
+    padding-block: 2.5pt;
+  }
   .print-drive {
-    break-before: page;
+    break-inside: avoid;
   }
   .print-drive p {
+    break-after: avoid;
     margin-bottom: 3mm;
   }
   .print-drive th:nth-child(1) {

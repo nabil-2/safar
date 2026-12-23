@@ -592,6 +592,38 @@ test('Multi-city connects duplicate flight numbers in local-date order and check
   await noOverflow(page)
 })
 
+test('adding a bus after a flight keeps the whole trip in the timeline', async ({
+  page,
+  context,
+}) => {
+  await today(page)
+  await tab(page, 'Trip planner').click()
+  await flight(page, 'SQ25', '2027-01-22', 'FRA → SIN')
+  await button(page, 'Add another leg').click()
+  await expect(button(page, 'See prayer times')).toHaveCount(0)
+  await button(page, 'Cancel new leg').click()
+  await expect(button(page, 'See prayer times')).toBeVisible()
+  await button(page, 'Add another leg').click()
+  await context.setOffline(true)
+  await button(page, 'Bus').click()
+  await expect(page.locator('.plan-controls')).toContainText('Offline')
+  await setPlace(page, 'To', 'Singapore')
+  await expect(field(page, 'Departure date')).toHaveValue('2027-01-23')
+  await field(page, 'Departure time').fill('07:05')
+  await field(page, 'Arrival time').fill('07:40')
+  await expect(button(page, 'See prayer times')).toHaveCount(0)
+  await button(page, 'Review route').click()
+  await computed(page)
+  await field(page, 'Timeline time zone').selectOption('local')
+  const timeline = page.locator('.timeline')
+  await expect(timeline).toContainText('Arrive SIN')
+  await expect(timeline).toContainText('56m layover')
+  await expect(timeline).toContainText('Depart SIN')
+  await expect(timeline).toContainText('Arrive Singapore')
+  await expect(timeline.locator('.tl-entry').last()).toContainText('07:40')
+  await expect(timeline.locator('.tl-entry').filter({ hasText: 'Sunrise' })).toContainText('07:1')
+})
+
 test('Multi-city accepts missing clocks and keeps the original offline trip after a delay', async ({
   page,
   context,
