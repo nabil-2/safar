@@ -23,7 +23,7 @@ assert info['CFBundleIdentifier'] == 'io.github.nabil2.safar'
 assert info['CFBundleShortVersionString'] == sys.argv[2]
 assert set(info['UIDeviceFamily']) == {1, 2}
 assert info['CFBundleSupportedPlatforms'] == ['iPhoneOS']
-subprocess.run(['lipo', '-verify_arch', 'arm64', app / info['CFBundleExecutable']], check=True)
+subprocess.run(['lipo', app / info['CFBundleExecutable'], '-verify_arch', 'arm64'], check=True)
 for path in ('index.html', 'data/flights/0.bin', 'data/flights/07/0.bin', 'data/times/0.bin', 'data/surface.bin'):
     assert (app / 'public' / path).stat().st_size > 0, path
 print('Verified Safar', sys.argv[2], 'for iPhone and iPad, iOS', info['MinimumOSVersion'], 'and later')
