@@ -2,7 +2,17 @@
 
 [Open Safar](https://nabil-2.github.io/safar/) · [Plan a trip](https://nabil-2.github.io/safar/#plan) · [Try the altitude demo](https://nabil-2.github.io/safar/about.html#height) · [Open a sample trip](https://nabil-2.github.io/safar/examples/sq25.html) · [One-page PDF](https://nabil-2.github.io/safar/art/jfk-fra-sin.pdf)
 
-Safar calculates Islamic prayer times for a place or a moving traveller. The Sun’s position, horizon correction, school rules and prayer crossings are computed on the device. It runs in a mobile or desktop browser and can be installed as a progressive web app.
+Safar calculates Islamic prayer times for a place or a moving traveller. The Sun’s position, horizon correction, school rules and prayer crossings are computed on the device. It runs on Android, iPhone, iPad and the web.
+
+## Get the app
+
+[Download for phones and tablets](https://nabil-2.github.io/safar/download.html) · [Installation and builds](docs/mobile.md) · [Release files and checksums](https://github.com/nabil-2/safar/releases/latest)
+
+- **Android 8 or later** — [Signed APK](https://github.com/nabil-2/safar/releases/download/v1.0.0/Safar-1.0.0.apk) for phones and tablets. Keep Android System WebView up to date.
+- **iOS and iPadOS 16.4 or later** — [Device IPA](https://github.com/nabil-2/safar/releases/download/v1.0.0/Safar-1.0.0.ipa). The file is unsigned. [Personal signing](docs/mobile.md#iphone-and-ipad) is required to install it.
+- **Web** — [Open Safar](https://nabil-2.github.io/safar/), wait for **Offline ready** and install it from your browser. On iPhone and iPad, use Safari’s **Share → Add to Home Screen**.
+
+Both device packages include the offline maps, terrain, cities, airports and flight archives. Open the bell to set local prayer reminders for your selected place or a saved journey. The browser has separate storage. Move trips between installations with **Safar backup** and **Saved trips → Import backup**.
 
 ![Daily prayer times, location, Qibla and trip planner](docs/today.jpg)
 
@@ -13,7 +23,7 @@ The [sample travel file](https://nabil-2.github.io/safar/about.html#sample) foll
 1. Open **Trip planner**. Choose **Flight number**, **Airports** or **Multi-city**. For a connecting trip, choose Multi-city and **Try SQ25 via FRA**. The second sector departs Frankfurt on the next local day.
 2. Check the route, altitude, evidence and both airport clocks. Choose **Add another leg** to connect more flights, trains, buses or road segments. The planner includes time spent between legs.
 3. Choose **See prayer times**. Select a crossing to see where it occurs. Drag the altitude chart or tap the path to inspect the full local day and Qibla at any position. On phones, use **At point**. The Qibla card also gives the turn from the estimated course along the route.
-4. Choose **Save offline**. Wait for **Offline ready**, then open the trip from **Saved trips**. Use **Download** for a separate copy before you travel.
+4. Choose **Save offline**. In the browser, wait for **Offline ready**. Open the trip from **Saved trips** and use **Download** or **Export** for a separate copy before you travel.
 5. If your departure or arrival changes, choose **Adjust times**. You can shift one leg or keep the same layovers by shifting later legs too. Safar recalculates offline. Select **Update trip** to save the change.
 
 ![A two-leg forecast with prayer crossings, layover and altitude chart](docs/route.jpg)
@@ -28,11 +38,11 @@ During the trip, **Following now** uses the device clock to follow the plan. **F
 
 | Feature | Availability |
 | --- | --- |
-| Location and prayer calculator | Coordinates, map pins, cities, airports, global terrain, Qibla and settings are stored after setup. Device location depends on the device. |
-| Saved trip | Timed path, map overview, elevation, prayer crossings, settings and any downloaded driving directions stay in this browser. |
+| Location and prayer calculator | Coordinates, map pins, cities, airports, global terrain, Qibla and settings are bundled in the installed apps and cached after setup on the web. Device location depends on the device. |
+| Saved trip | Timed path, map overview, elevation, prayer crossings, settings and any downloaded driving directions stay in this installation. |
 | New routes | Manual stops, modelled flights and imported GPX, KML, GeoJSON and CSV tracks work offline. Street searches, road and rail routing, detailed elevation and street tiles need internet. |
-| Flight tracks | A local index covers 417,660 trajectories and 24,692 directional airport pairs from 13–19 July and 16–22 December 2026 UTC. Individual data files are cached as needed. The full 104.1 MB collection is optional in **Offline access**. |
-| Historical times | An optional 74.3 MB collection adds 21,349,996 historical departures and durations from January 2024 to September 2026. A normal search downloads one small timing file per callsign. The app also includes undated route hints. |
+| Flight tracks | A local index covers 417,660 trajectories and 24,692 directional airport pairs from 13–19 July and 16–22 December 2026 UTC. The installed apps include the full 104.1 MB collection. The browser caches individual files as needed and offers the whole collection in **Offline access**. |
+| Historical times | A 74.3 MB collection adds 21,349,996 historical departures and durations from January 2024 to September 2026. It is included in the installed apps. A browser search downloads one small timing file per callsign unless the archive is already cached. The app also includes undated route hints. |
 
 Flight observations come from [adsb.lol](https://www.adsb.lol/docs/open-data/historical) and [MrAirspace](https://github.com/MrAirspace/aircraft-flight-schedules), with optional searches through [adsb.aero](https://adsb.aero/api/docs). The adapted databases are available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). See [sources, formats and coverage](docs/data.md).
 
@@ -60,11 +70,11 @@ The default calculation is based on Harun Acaroğlu’s doctoral thesis, *The Ca
 
 On a road journey, **At point** includes the planned driving step and **Trip details** lists every turn. Tap a step to inspect its location. The offline travel file includes the directions, too. They follow your planned time and path. Check signs and current conditions.
 
-No account is required. Preferences and saved trips live in browser storage, which can be cleared or reclaimed. Each device or browser keeps its own data. Downloaded files contain your itinerary. Optional online searches share the requested places, times or flight details with their respective services. The hosting provider can log requests for the app and data files.
+No Safar account is required. The installed apps keep saved trips in private files. Browser storage can be cleared or reclaimed. Each installation keeps its own data. Downloaded files contain your itinerary. Optional online searches share the requested places, times or flight details with their respective services. The hosting provider can log requests for the app and data files.
 
 ## Local development
 
-Use Node.js 22.12 or newer and npm. The reference data are included.
+Use Node.js 24 or newer and npm. The reference data are included. See [the device build instructions](docs/mobile.md#building-the-apps) for the Android SDK and Xcode projects.
 
 ```sh
 npm ci

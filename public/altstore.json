@@ -1,0 +1,79 @@
+{
+  "name": "Safar",
+  "subtitle": "Offline prayer times for travellers",
+  "description": "Find prayer times at any altitude. Plan a flight, road or rail journey and take your map and moving prayer timeline offline.",
+  "iconURL": "https://nabil-2.github.io/safar/icon-512.png",
+  "website": "https://nabil-2.github.io/safar/download.html",
+  "tintColor": "#096F60",
+  "featuredApps": [
+    "io.github.nabil2.safar"
+  ],
+  "apps": [
+    {
+      "name": "Safar",
+      "bundleIdentifier": "io.github.nabil2.safar",
+      "developerName": "Nabil-2",
+      "subtitle": "Prayer times for your journey",
+      "localizedDescription": "Find prayer times at any altitude. Plan a flight, road or rail journey and take your map and moving prayer timeline offline.\n\nChoose your school and calculation settings. Explore prayer times on your route and compare alternate flight paths. The solar calculator, city and airport lists, historical flights, terrain and world map work in airplane mode from first launch. Optional local reminders follow your saved timetable. New driving directions and online searches need internet.\n\nHistorical flights are estimates. Check your ticket before travelling.",
+      "iconURL": "https://nabil-2.github.io/safar/icon-512.png",
+      "tintColor": "#096F60",
+      "category": "lifestyle",
+      "screenshots": {
+        "iphone": [
+          {
+            "imageURL": "https://nabil-2.github.io/safar/screenshots/iphone-today.jpg",
+            "width": 994,
+            "height": 2160
+          },
+          {
+            "imageURL": "https://nabil-2.github.io/safar/screenshots/iphone-journey.jpg",
+            "width": 994,
+            "height": 2160
+          },
+          {
+            "imageURL": "https://nabil-2.github.io/safar/screenshots/iphone-restored.jpg",
+            "width": 994,
+            "height": 2160
+          }
+        ],
+        "ipad": [
+          {
+            "imageURL": "https://nabil-2.github.io/safar/screenshots/ipad-today.jpg",
+            "width": 1350,
+            "height": 1800
+          },
+          {
+            "imageURL": "https://nabil-2.github.io/safar/screenshots/ipad-journey.jpg",
+            "width": 1350,
+            "height": 1800
+          },
+          {
+            "imageURL": "https://nabil-2.github.io/safar/screenshots/ipad-restored.jpg",
+            "width": 1350,
+            "height": 1800
+          }
+        ]
+      },
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "date": "2026-12-23",
+          "localizedDescription": "First release for iPhone and iPad with offline prayer calculations, saved trips, flight archives and on-device reminders.",
+          "downloadURL": "https://github.com/nabil-2/safar/releases/download/v1.0.0/Safar-1.0.0.ipa",
+          "size": 196365521,
+          "sha256": "d6e361d5d5b112fe5788dcf0986be33725a639ae9151dacdd34742cf23defc1c",
+          "minOSVersion": "16.4"
+        }
+      ],
+      "appPermissions": {
+        "entitlements": [],
+        "privacy": {
+          "NSLocationAlwaysAndWhenInUseUsageDescription": "Safar only uses your location when you request it in the app. It does not track you in the background.",
+          "NSLocationWhenInUseUsageDescription": "When you choose Use my location, Safar uses your position to calculate local prayer times and Qibla on this device."
+        }
+      }
+    }
+  ],
+  "news": []
+}

@@ -52,7 +52,7 @@
                 </svg>
                 Download APK
               </a>
-              <small id="android-info">Signed · About 200 MB</small>
+              <small id="android-info">Signed · 198 MB</small>
             </div>
             <div class="package">
               <h2>iPhone &amp; iPad</h2>
@@ -67,7 +67,7 @@
                 </svg>
                 Download IPA
               </a>
-              <small id="apple-info">Unsigned · About 200 MB</small>
+              <small id="apple-info">Unsigned · 196 MB</small>
             </div>
           </div>
           <p class="sign-note">
@@ -95,6 +95,7 @@
 
       <div class="verify-row">
         <span>Both downloads are hosted on GitHub.</span>
+        <a class="scan-link" href="#scan">Scan on your phone</a>
         <a href="https://github.com/nabil-2/safar/releases/download/v1.0.0/SHA256SUMS"
           >SHA-256 checksums</a
         >
@@ -125,9 +126,21 @@
               installation.
               <a
                 href="https://developer.android.com/distribute/marketing-tools/alternative-distribution#unknown-sources"
-                >Android installation help ↗</a
+                >Android installation help&nbsp;↗</a
               >
             </p>
+            <div class="scan" id="scan">
+              <img
+                src="./screenshots/download-qr.png"
+                width="123"
+                height="123"
+                alt="QR code for https://nabil-2.github.io/safar/download.html"
+              />
+              <p>
+                <strong>Open on another device</strong>
+                Scan with your phone or tablet camera to open this page with both downloads.
+              </p>
+            </div>
           </article>
           <article id="apple" class="panel">
             <h3>iPhone and iPad</h3>
@@ -152,6 +165,18 @@
                 export a copy of your trip for longer journeys.
               </li>
             </ol>
+            <p>
+              Already have AltStore Classic?
+              <a
+                href="altstore://install?url=https%3A%2F%2Fgithub.com%2Fnabil-2%2Fsafar%2Freleases%2Fdownload%2Fv1.0.0%2FSafar-1.0.0.ipa"
+                >Open the IPA in AltStore</a
+              >
+              or
+              <a
+                href="altstore://source?url=https%3A%2F%2Fnabil-2.github.io%2Fsafar%2Faltstore.json"
+                >add Safar as a source</a
+              >.
+            </p>
             <p>
               You can also
               <a href="https://github.com/nabil-2/safar/blob/main/docs/mobile.md#iphone-and-ipad"
