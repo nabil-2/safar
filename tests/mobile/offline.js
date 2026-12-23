@@ -80,6 +80,12 @@
       ;(await until('native trip after restart', () => one('.saved-main'))).click()
       const timeline = await until('restored timeline', () => one('.timeline'))
       check(timeline.innerText === expected, 'Saved times differ after restart')
+      const dawn = Array.from(timeline.querySelectorAll('button.tl-entry')).find((entry) =>
+        entry.textContent.includes('Fajr'),
+      )
+      check(dawn, 'First dawn missing from restored timeline')
+      dawn.click()
+      await until('prayer details', () => one('.tl-detail'))
       await tap('Compare paths')
       const table = await until('path comparison', () => one('.path-comparison table'))
       check(table.innerText.includes('5 of 5'), 'Incomplete comparison')
@@ -110,6 +116,7 @@
     await tap('Save trip')
     await until('saved detail', () => location.hash.startsWith('#saved/') && one('.timeline'))
     scrollTo(0, 0)
+    await until('confirmation dismissed', () => !one('.toast'))
     await wait(300)
     if (ios) localStorage.setItem('test-timeline', one('.timeline').innerText)
     await snapshot('journey', one('.timeline').innerText.slice(0, 310))

@@ -36,6 +36,25 @@ test.beforeEach(async ({ page }) => {
 })
 test.afterEach(async ({ page }) => expect(errors.get(page)).toEqual([]))
 
+test('Saved trips opens from a tap during the first frame', async ({ page }) => {
+  await page.addInitScript(() => {
+    const watch = new MutationObserver(() => {
+      const link = document.querySelector<HTMLAnchorElement>('nav a[href="#saved"]')
+      if (link) {
+        watch.disconnect()
+        link.click()
+      }
+    })
+    watch.observe(document, { childList: true, subtree: true })
+  })
+  await page.goto('./')
+  await expect(page).toHaveURL(/#saved$/)
+  await expect(page.getByRole('heading', { name: 'Saved trips' })).toBeVisible()
+  await expect(tab(page, 'Saved trips')).toHaveAttribute('aria-current', 'page')
+  await tab(page, 'Today').click()
+  await expect(page.locator('.hijri')).toBeVisible()
+})
+
 test('observer height, latitude, time, custom method and theme persist offline', async ({
   page,
   context,

@@ -23,23 +23,35 @@ PY
 codesign --force --sign - "$app"
 xcrun simctl list devices available --json > "$work/devices.json"
 bundle=io.github.nabil2.safar
-test_device() {
+test_device() (
+    set -e
     local kind="$1"
     local id container step
     id=$(python3 - "$work/devices.json" "$kind" <<'PY'
-import json, sys
+import json, os, subprocess, sys
 runtimes = json.load(open(sys.argv[1]))['devices']
 for key in sorted(runtimes, reverse=True):
     if '.iOS-' not in key: continue
     devices = [d for d in runtimes[key] if d['name'].startswith(sys.argv[2])]
     if devices:
-        print(devices[0]['udid'])
-        print(key, devices[0]['name'], file=sys.stderr)
+        device = devices[0]
+        print(key, device['name'], file=sys.stderr)
+        if os.getenv('GITHUB_ACTIONS') == 'true':
+            print(device['udid'])
+        else:
+            # Keep any existing local installation and its trips untouched.
+            print(subprocess.check_output(['xcrun', 'simctl', 'create', 'Safar ' + sys.argv[2],
+                                           device['deviceTypeIdentifier'], key], text=True).strip())
         break
 else:
     raise RuntimeError('No available iOS simulator for ' + sys.argv[2])
 PY
 )
+    cleanup_device() {
+        xcrun simctl shutdown "$id" >/dev/null 2>&1 || true
+        if [[ "${GITHUB_ACTIONS:-}" != true ]]; then xcrun simctl delete "$id"; fi
+    }
+    trap cleanup_device EXIT
     xcrun simctl bootstatus "$id" -b
     xcrun simctl install "$id" "$app"
     container=$(xcrun simctl get_app_container "$id" "$bundle" data)
@@ -69,7 +81,10 @@ PY
             xcrun simctl launch "$id" "$bundle"
         fi
     done
-    xcrun simctl shutdown "$id"
-}
+)
+set +e
 test_device iPhone
+phone=$?
 test_device iPad
+tablet=$?
+exit $((phone || tablet))

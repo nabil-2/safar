@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import { lazy, Suspense, useState, useEffect, useRef } from 'react'
+import { lazy, Suspense, useState, useEffect, useLayoutEffect, useRef } from 'react'
 import {
   Bell,
   BellRing,
@@ -61,13 +61,20 @@ function App() {
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setNotice(''), 4200)
   }
-  useEffect(() => {
+  // The navigation links are usable as soon as the first frame is painted.
+  // WKWebView can deliver a hash change before passive effects have run.
+  useLayoutEffect(() => {
     function navigate() {
       setPage(route())
       setUrl(location.hash)
       if (route() !== 'today') start(true)
       window.scrollTo({ top: 0 })
     }
+    window.addEventListener('hashchange', navigate)
+    if (location.hash !== url) navigate()
+    return () => window.removeEventListener('hashchange', navigate)
+  }, [])
+  useEffect(() => {
     const warning = () =>
       toast('A saved trip could not be opened. Restore it from a backup if needed.')
     window.addEventListener('safar-storage-warning', warning)
@@ -80,10 +87,8 @@ function App() {
     const mq = matchMedia('(prefers-color-scheme: dark)')
     const update = () => setAutoDark(mq.matches)
     mq.addEventListener('change', update)
-    window.addEventListener('hashchange', navigate)
     return () => {
       mq.removeEventListener('change', update)
-      window.removeEventListener('hashchange', navigate)
       window.removeEventListener('safar-storage-warning', warning)
     }
   }, [])
