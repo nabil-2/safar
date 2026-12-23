@@ -1,0 +1,109 @@
+// Loaded only in the simulator test copy, or through the Android debug bridge.
+// Exercise the same calculator, data files, worker and native storage used on a trip.
+;(async () => {
+  const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+  const one = (selector) => document.querySelector(selector)
+  const find = (title) =>
+    Array.from(document.querySelectorAll('button')).find(
+      (el) => el.offsetWidth && !el.disabled && el.textContent.trim() === title,
+    )
+  const check = (v, text) => {
+    if (!v) throw new Error(text)
+  }
+  const until = async (label, read) => {
+    const end = Date.now() + 35000
+    do {
+      const result = await read()
+      if (result) return result
+      await wait(120)
+    } while (Date.now() < end)
+    throw new Error('Timed out waiting for ' + label + ' ' + (one('[role=alert]')?.innerText || ''))
+  }
+  const tap = async (text) => (await until(text, () => find(text))).click()
+  function fill(node, value) {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(node, value)
+    node.dispatchEvent(new Event('input', { bubbles: true }))
+    node.dispatchEvent(new Event('change', { bubbles: true }))
+  }
+  const log = []
+  addEventListener('error', (event) => log.push(String(event.message)))
+  addEventListener('unhandledrejection', (event) => log.push(String(event.reason)))
+  const bridge = window.Capacitor
+  const ios = bridge.getPlatform() === 'ios'
+  if (ios) Object.defineProperty(navigator, 'onLine', { value: false, configurable: true })
+  const result = async (step, detail) => {
+    const data = { step, detail, log, width: innerWidth, height: innerHeight, url: location.hash }
+    window.safarTest = data
+    if (ios) {
+      const fs = bridge.Plugins.Filesystem
+      await fs.writeFile({
+        directory: 'DOCUMENTS',
+        path: step + '.json',
+        data: JSON.stringify(data),
+        encoding: 'utf8',
+      })
+      if (step === 'error') return
+      await until('screenshot ' + step, async () => {
+        try {
+          await fs.stat({ directory: 'DOCUMENTS', path: step + '.done' })
+          return true
+        } catch {
+          return false
+        }
+      })
+    } else await wait(1000)
+  }
+  const snapshot = async (step, detail) => {
+    await document.fonts.ready
+    await wait(420)
+    const width = document.documentElement.scrollWidth
+    check(width <= innerWidth + 1, step + ' overflows horizontally, ' + width + ' > ' + innerWidth)
+    check(!log.length, log.join(', '))
+    await result(step, detail)
+  }
+  try {
+    await until('native offline status', () => one('.offline-badge.is-ready'))
+    check(bridge.isNativePlatform(), 'Native bridge missing')
+    check(!navigator.onLine, 'Expected simulated or real airplane mode')
+    await until('today', () => document.body.innerText.includes('Maghrib'))
+    check(one('.hijri').innerText.includes('AH'), 'Hijri calendar failed')
+    if (ios && sessionStorage.getItem('saved')) {
+      const expected = sessionStorage.getItem('saved')
+      one('nav a[href="#saved"]').click()
+      ;(await until('native trip after restart', () => one('.saved-main'))).click()
+      const timeline = await until('restored timeline', () => one('.timeline'))
+      check(timeline.innerText === expected, 'Saved times differ after restart')
+      await tap('Compare paths')
+      const table = await until('path comparison', () => one('.path-comparison table'))
+      await snapshot('restored', table.innerText.slice(0, 200))
+      return
+    }
+    await snapshot('today', one('.hijri').innerText)
+    one('nav a[href="#plan"]').click()
+    await tap('Multi-city')
+    fill(
+      await until('flight date', () => one('[aria-label="Flight 1 departure date"]')),
+      '2027-01-21',
+    )
+    await wait(200)
+    await tap('Try SQ25 via FRA')
+    await tap('Find flights')
+    await tap('Add flights to trip')
+    await tap('See prayer times')
+    const timeline = await until('route crossings', () => one('.timeline'))
+    check(one('.tl-wait') && timeline.innerText.includes('Fajr'), 'Flight or connection absent')
+    await until('map', () => one('.leaflet-container'))
+    await tap('Save offline')
+    await tap('Save trip')
+    await until('saved detail', () => location.hash.startsWith('#saved/') && one('.timeline'))
+    scrollTo(0, 0)
+    await wait(300)
+    await snapshot('journey', one('.timeline').innerText.slice(0, 310))
+    if (ios) {
+      sessionStorage.setItem('saved', one('.timeline').innerText)
+      location.reload()
+    }
+  } catch (e) {
+    await result('error', String(e) + ' • ' + document.body.innerText.slice(-1200))
+  }
+})()

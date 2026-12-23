@@ -145,16 +145,37 @@ export function dayDifference(first: string, second: string) {
   return Math.round((Date.parse(second) - Date.parse(first)) / DAY)
 }
 
+const hijriMonths = [
+  'Muharram',
+  'Safar',
+  'Rabi al-Awwal',
+  'Rabi al-Thani',
+  'Jumada al-Ula',
+  'Jumada al-Thania',
+  'Rajab',
+  'Sha’ban',
+  'Ramadan',
+  'Shawwal',
+  'Dhu al-Qi’dah',
+  'Dhu al-Hijjah',
+]
 export function hijriLabel(time: number, zone: string, adjustment = 0) {
   try {
     const formatter = fmt(zone, {
       calendar: 'islamic-umalqura',
       day: 'numeric',
-      month: 'long',
+      month: 'numeric',
       year: 'numeric',
     })
     if (!formatter.resolvedOptions().calendar.includes('islamic')) return ''
-    return formatter.format(time + adjustment * DAY)
+    // Some Android WebViews supply Gregorian month names and a BC era
+    // alongside the correct numeric Umm al-Qura calendar parts.
+    const parts = formatter.formatToParts(time + adjustment * DAY)
+    const get = (kind: string) => Number(parts.find((p) => p.type === kind)?.value)
+    const month = hijriMonths[get('month') - 1]
+    return month && get('day') && get('year') > 0
+      ? get('day') + ' ' + month + ' ' + get('year') + ' AH'
+      : ''
   } catch {
     return ''
   }

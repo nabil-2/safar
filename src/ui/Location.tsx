@@ -2,6 +2,7 @@ import { lazy, Suspense, useState, useEffect, useMemo, useRef } from 'react'
 import { Check, Crosshair, LocateFixed, MapPin, Mountain, Plane, Search, X } from 'lucide-react'
 import type { Coordinate } from '../astro/math'
 import { horizonDips } from '../astro/optics'
+import { installed } from '../mobile/platform'
 import { coordinateText } from '../geo/geometry'
 import {
   asPlace,
@@ -227,8 +228,9 @@ export function PlaceSearch({
   )
 }
 
-export function getPosition(): Promise<GeolocationPosition> {
-  return new Promise((resolve, reject) => {
+export function getPosition() {
+  if (installed) return import('../mobile/device').then((m) => m.position())
+  return new Promise<GeolocationPosition>((resolve, reject) => {
     if (!navigator.geolocation) {
       reject(new Error('Device location is unavailable. Enter coordinates or choose a place.'))
       return

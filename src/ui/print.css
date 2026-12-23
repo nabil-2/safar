@@ -15,6 +15,8 @@
     --gold: #a96d0d;
   }
   .top,
+  dialog.modal[open],
+  dialog.modal::backdrop,
   .site-footer,
   .toast,
   .result-page > :not(.print-itinerary) {

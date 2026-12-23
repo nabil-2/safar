@@ -24,6 +24,10 @@ const notices = ['Third-party components distributed with Safar']
 for (const name of [...Object.keys(dependencies), 'scheduler']) {
   notices.push(name, await readFile('node_modules/' + name + '/LICENSE', 'utf8'))
 }
+notices.push(
+  '@capacitor/synapse',
+  await readFile('node_modules/@capacitor/synapse/LICENSE.md', 'utf8'),
+)
 for (const name of ['world-atlas', 'iata-utils']) {
   notices.push(name, await readFile('docs/' + name + '-LICENSE.txt', 'utf8'))
 }

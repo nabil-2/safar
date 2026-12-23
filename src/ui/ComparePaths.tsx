@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
 import { Download, Layers } from 'lucide-react'
+import Solver from '../travel/solver.worker.ts?worker&inline'
 import type { Rules } from '../astro/rules'
 import { comparisonPaths, comparisonDisplay } from '../travel/comparison'
 import type { Crossing, Leg } from '../travel/types'
@@ -75,9 +76,7 @@ function Paths({
     if (results) return
     let worker: Worker
     try {
-      worker = new Worker(new URL('../travel/solver.worker.ts', import.meta.url), {
-        type: 'module',
-      })
+      worker = new Solver()
       worker.onmessage = ({ data }) => {
         if (data.progress) {
           update(data.progress)
@@ -112,7 +111,12 @@ function Paths({
     if (!results) return
     try {
       const { comparisonCSV, saveFile } = await import('../storage/exports')
-      saveFile(displayName(leg), comparisonCSV(leg, results), 'text/csv', '-path-comparison.csv')
+      await saveFile(
+        displayName(leg),
+        comparisonCSV(leg, results),
+        'text/csv',
+        '-path-comparison.csv',
+      )
     } catch (e) {
       setIssue(errorText(e))
     }

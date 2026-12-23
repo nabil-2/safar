@@ -1,11 +1,12 @@
 import { clamp, lerp, mod, type Coordinate } from '../astro/math'
 import { destination } from './geometry'
+import { installed } from '../mobile/platform'
 
 /** Static binary assets use gzip independent of the web server's encoding. */
 export async function binary(path: string): Promise<Uint8Array> {
   // The page can lose connectivity before its worker notices. Flag offline
   // reads so the worker won't try to fetch a missing optional history file.
-  const localOnly = typeof navigator !== 'undefined' && navigator.onLine === false
+  const localOnly = !installed && typeof navigator !== 'undefined' && navigator.onLine === false
   const res = await fetch(
     path,
     localOnly ? { cache: 'only-if-cached', mode: 'same-origin' } : undefined,

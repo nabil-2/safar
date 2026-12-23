@@ -14,3 +14,15 @@ __pycache__/
 public/travel-script.js
 public/examples/
 public/notices.txt
+
+# Local builds and signing material
+mobile-out/
+*.p12
+*.mobileprovision
+*.cer
+*.jks
+*.keystore
+*.pass
+*.ipa
+*.apk
+*.aab

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { installed } from '../mobile/platform'
 import {
   BookOpen,
   Check,
@@ -79,6 +80,7 @@ export function Settings({
 }) {
   const [values, set] = useState(prefs)
   const [tab, setTab] = useState(initial)
+  const [credits, setCredits] = useState('')
   const r = values.rules
   const change = (patch: Partial<Rules>) => set((v) => ({ ...v, rules: { ...v.rules, ...patch } }))
   const number = (
@@ -475,16 +477,27 @@ export function Settings({
             estimates. Check local guidance for religious decisions and unusual conditions.
           </p>
           <h3>Using Safar offline</h3>
-          <p>
-            Open the app online once and wait for the offline check. Plan a trip, then select Save
-            offline. Keep the same browser and device. An exported travel file gives you a backup if
-            the browser clears saved data.
-          </p>
+          {installed ? (
+            <p>
+              Safar includes the calculator, terrain, overview map and both flight archives. Save
+              your trip before leaving. Export a JSON backup before changing phones or uninstalling
+              Safar.
+            </p>
+          ) : (
+            <p>
+              Open the app online once and wait for the offline check. Plan a trip, then select Save
+              offline. Keep the same browser and device. An exported travel file gives you a backup
+              if the browser clears saved data.
+            </p>
+          )}
           <h3>Location and privacy</h3>
           <p>
-            Your places, settings and journeys stay in this browser. Safar has no account or
-            advertising. Device location is requested only when you choose it. The host can log file
-            requests. Optional online searches send the query or route to external services.
+            Your places, settings and journeys stay on this device. Safar has no account or
+            advertising. Device location is requested only when you choose it.
+            {installed
+              ? ' Safar does not track you in the background.'
+              : ' The host can log file requests.'}{' '}
+            Optional online searches send the query or route to external services.
           </p>
           <p>
             OpenStreetMap contributors supply street and routing data. OSRM and BRouter receive
@@ -503,10 +516,27 @@ export function Settings({
               View on GitHub
             </a>{' '}
             ·{' '}
-            <a href="./notices.txt" target="_blank" rel="noreferrer">
-              Software credits
-            </a>
+            {installed ? (
+              <button
+                className="text-btn"
+                onClick={() => {
+                  if (credits) setCredits('')
+                  else
+                    void fetch('./notices.txt')
+                      .then((r) => r.text())
+                      .then(setCredits)
+                      .catch(() => setCredits('Software credits unavailable.'))
+                }}
+              >
+                {credits ? 'Hide credits' : 'Software credits'}
+              </button>
+            ) : (
+              <a href="./notices.txt" target="_blank" rel="noreferrer">
+                Software credits
+              </a>
+            )}
           </p>
+          {credits && <pre className="notices">{credits}</pre>}
         </div>
       )}
     </Modal>

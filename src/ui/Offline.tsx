@@ -9,6 +9,7 @@ import {
   WifiOff,
 } from 'lucide-react'
 import { Modal, Notice, useOnline, Wait } from './common'
+import { installed } from '../mobile/platform'
 export interface OfflineState {
   ready?: boolean
   unsupported?: boolean
@@ -28,10 +29,11 @@ interface InstallPrompt extends Event {
 }
 
 export function useOffline() {
-  const [state, set] = useState<OfflineState>({})
+  const [state, set] = useState<OfflineState>(installed ? { ready: true } : {})
   const [install, setInstall] = useState<InstallPrompt>()
   const [update, setUpdate] = useState<ServiceWorker>()
   function command(type: Command) {
+    if (installed) return
     const sw = navigator.serviceWorker?.controller
     if (!sw) return
     if (type === 'download' || type === 'download-times')
@@ -42,6 +44,7 @@ export function useOffline() {
     sw.postMessage(type, [channel.port2])
   }
   useEffect(() => {
+    if (installed) return
     const capture = (ev: Event) => {
       ev.preventDefault()
       setInstall(ev as InstallPrompt)
@@ -239,14 +242,31 @@ export function OfflineDialog({ control, onClose }: { control: Control; onClose:
           <h3>Before you leave</h3>
           <p>
             Save your trip to keep the route, heights and prayer times together. Download a travel
-            file for a separate backup. Browser storage can be cleared or reclaimed.
+            file for a separate backup.{' '}
+            {installed
+              ? 'Uninstalling Safar removes your saved trips.'
+              : 'Browser storage can be cleared or reclaimed.'}
           </p>
           <p>
             Street maps, new driving directions and online flight searches need a connection. Your
             saved itineraries and calculations work without one.
           </p>
         </div>
-        {install ? (
+        {installed ? (
+          <div className="subpanel stack-sm">
+            <h3>
+              <HardDrive size={17} /> Included in this app
+            </h3>
+            <p>
+              All 417,660 flight tracks and 21.3 million historical flight timings are on this
+              device. No extra download is needed.
+            </p>
+            <small>
+              Track coverage spans 13–19 July and 16–22 December 2026. Other dates may use
+              estimates. Check your itinerary before travelling.
+            </small>
+          </div>
+        ) : install ? (
           <button className="primary" onClick={install}>
             <Download size={17} />
             Install Safar

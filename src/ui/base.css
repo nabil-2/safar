@@ -38,6 +38,8 @@
   --pad: clamp(18px, 2.4vw, 28px);
   --gap: clamp(18px, 2.1vw, 24px);
   --safe: env(safe-area-inset-bottom, 0px);
+  --cutout: env(safe-area-inset-top, 0px);
+  --side: max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   font-size: 15px;
   font-synthesis: none;
   -webkit-text-size-adjust: 100%;
@@ -186,7 +188,7 @@ small {
   color: var(--danger) !important;
 }
 .wrap {
-  width: min(1152px, 92%);
+  width: min(1152px, 92%, calc(100% - 32px - 2 * var(--side)));
   margin-inline: auto;
 }
 main.wrap {
@@ -361,6 +363,7 @@ details[open] > summary .arrow {
   color: var(--accent);
 }
 .top {
+  padding-top: var(--cutout);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -503,9 +506,9 @@ details[open] > summary .arrow {
   color: var(--ink);
   border: 0;
   border-radius: 22px;
-  max-width: calc(100vw - 28px);
+  max-width: calc(100vw - 28px - 2 * var(--side));
   width: 515px;
-  max-height: min(91dvh, 970px);
+  max-height: min(91dvh, 970px, calc(100dvh - 2 * max(var(--cutout), var(--safe)) - 12px));
   box-shadow: 0 26px 95px #07192238;
 }
 .modal[open] {
@@ -1118,7 +1121,7 @@ summary .arrow {
   .modal {
     max-width: 100%;
     border-radius: 20px 20px 0 0;
-    max-height: 95dvh;
+    max-height: min(95dvh, calc(100dvh - var(--cutout) - 6px));
     width: 100%;
     margin: auto auto 0;
   }
@@ -1263,4 +1266,56 @@ summary .arrow {
   font-size: 12px;
   color: var(--muted);
   font-weight: 500;
+}
+
+.notices {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12px/1.5 monospace;
+}
+@media screen {
+  :root[data-device] {
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+    scroll-padding-bottom: calc(var(--safe) + 84px);
+  }
+  :root[data-device] .top {
+    position: relative;
+  }
+  :root[data-device] .top::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 1100;
+    height: var(--cutout);
+    background: var(--surface);
+  }
+  :root[data-device] .header-inner button.icon-btn {
+    width: 42px;
+    height: 42px;
+  }
+  :root[data-device] :is(button, a, .brand) {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  :root[data-device] :is(input, select, textarea) {
+    font-size: 16px;
+  }
+}
+@media screen and (max-width: 720px) {
+  .wrap {
+    width: calc(100% - 32px - 2 * var(--side));
+  }
+  .modal-content:last-child {
+    padding-bottom: calc(24px + var(--safe));
+  }
+  .modal {
+    padding-inline: var(--side);
+  }
+}
+@media screen and (min-width: 721px) {
+  :root[data-device] .site-footer {
+    padding-bottom: calc(24px + var(--safe));
+  }
 }

@@ -1,5 +1,7 @@
 import type { Dispatch, SetStateAction } from 'react'
 import type { Page } from '../main'
+import Solver from '../travel/solver.worker.ts?worker&inline'
+import { installed } from '../mobile/platform'
 import type { Prefs } from '../storage/local'
 import type { Journey } from '../travel/types'
 
@@ -166,8 +168,9 @@ function Saved({ items, open, remove, start, restore, ready }: SavedProps) {
       )}
       <div className="saved-hint">
         <HardDrive size={16} />
-        Saved trips stay in this browser. Download a travel file or JSON backup before clearing site
-        data.
+        {installed
+          ? 'Trips stay on this device. Export a JSON backup before changing devices or uninstalling Safar.'
+          : 'Saved trips stay in this browser. Download a travel file or JSON backup before clearing site data.'}
       </div>
       {del && (
         <Modal
@@ -252,10 +255,7 @@ export default function Trips(props: TripsProps) {
       const legs = withLayovers(d.legs)
       if (!legs.length) throw new Error('Add a route to get started.')
       const rules = d.rules ?? prefs.rules
-      const worker = (solver.current = new Worker(
-        new URL('../travel/solver.worker.ts', import.meta.url),
-        { type: 'module' },
-      ))
+      const worker = (solver.current = new Solver())
       setSolving(true)
       worker.onmessage = ({ data }) => {
         if (solver.current !== worker) return
@@ -302,7 +302,8 @@ export default function Trips(props: TripsProps) {
       if (draft?.id === j.id) setDraft(asDraft(current))
       if (preview?.id === j.id) setPreview(current)
       go(`saved/${current.id}`)
-      void navigator.storage?.persist?.().catch(() => {})
+      if (installed) void import('../mobile/device').then((m) => m.confirmSave()).catch(() => {})
+      else void navigator.storage?.persist?.().catch(() => {})
       toast(
         ready ? 'Trip saved for offline use.' : 'Trip saved. Check Offline access before leaving.',
       )

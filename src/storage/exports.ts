@@ -1,5 +1,6 @@
 import type { Journey, Leg, Crossing } from '../travel/types'
 import { comparisonPaths } from '../travel/comparison'
+import { installed } from '../mobile/platform'
 import { journeyGPX } from '../travel/gpx'
 import { clock, localDate, zoneLabel } from '../geo/time'
 import { displayTime, schedule } from '../astro/schedule'
@@ -236,6 +237,7 @@ export async function download(
   prefs: Prefs,
   minutes = 15,
   signal?: AbortSignal,
+  share = false,
 ) {
   let body: string,
     type: string,
@@ -264,11 +266,12 @@ export async function download(
     ext = 'csv'
   }
   if (signal?.aborted) return
-  saveFile(
+  return saveFile(
     j.name,
     body,
     type,
     (kind === 'track' ? '-route' : kind === 'points' ? '-points' : '-prayers') + '.' + ext,
+    share,
   )
 }
 
@@ -332,17 +335,24 @@ export function comparisonCSV(leg: Leg, results: Crossing[][]) {
   ])
 }
 
-export function saveFile(name: string, body: string, type: string, suffix: string) {
+export async function saveFile(
+  name: string,
+  body: string,
+  type: string,
+  suffix: string,
+  share = false,
+) {
+  const stem = name.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '')
+  const filename = (Array.from(stem).slice(0, 56).join('') || 'Safar') + suffix
+  if (installed)
+    return (await import('../mobile/documents')).exportFile(filename, body, type, share)
   const link = document.createElement('a')
-  link.download =
-    (name
-      .replace(/[^\p{L}\p{N}]+/gu, '-')
-      .replace(/^-|-$/g, '')
-      .slice(0, 90) || 'Safar') + suffix
+  link.download = filename
   const obj = URL.createObjectURL(new Blob([body], { type: type + ';charset=utf-8' }))
   link.href = obj
   document.body.append(link)
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(obj), 60000)
+  return 'Download requested. Check your files before leaving.'
 }

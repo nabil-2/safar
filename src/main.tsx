@@ -3,6 +3,7 @@ import { lazy, Suspense, useState, useEffect, useRef } from 'react'
 import { Bookmark, CircleHelp, Clock3, Moon, Route, Settings2, Sun } from 'lucide-react'
 import { keepPrefs, preferences, savedTrips, type Prefs } from './storage/local'
 import { firstTime, lastTime } from './travel/path'
+import { installed } from './mobile/platform'
 import type { Journey } from './travel/types'
 import { Today } from './ui/Today'
 import { Logo, Wait } from './ui/common'
@@ -54,6 +55,9 @@ function App() {
       if (route() !== 'today') start(true)
       window.scrollTo({ top: 0 })
     }
+    const warning = () =>
+      toast('A saved trip could not be opened. Restore it from a backup if needed.')
+    window.addEventListener('safar-storage-warning', warning)
     void savedTrips()
       .then(setTrips)
       .catch(() => toast('Device storage unavailable. Download a copy of your trip.'))
@@ -64,17 +68,24 @@ function App() {
     return () => {
       mq.removeEventListener('change', update)
       window.removeEventListener('hashchange', navigate)
+      window.removeEventListener('safar-storage-warning', warning)
     }
   }, [])
   useEffect(() => {
     document.documentElement.dataset.theme = night ? 'night' : 'day'
+    if (installed) void import('./mobile/device').then((m) => m.systemTheme(night)).catch(() => {})
     document
       .querySelector('meta[name=theme-color]')
       ?.setAttribute('content', night ? '#102323' : '#f6f7f4')
   }, [night])
   function apply(v: Prefs) {
     setPrefs(v)
-    if (!keepPrefs(v)) toast('Settings apply only to this session. Storage is unavailable.')
+    const saved = keepPrefs(v)
+    if (installed) {
+      void import('./mobile/device')
+        .then((m) => m.storeSettings(JSON.stringify(v)))
+        .catch(() => toast('Could not save your device settings.'))
+    } else if (!saved) toast('Settings apply only to this session. Storage is unavailable.')
   }
   const go = (dest: Page | `saved/${string}`) => {
     window.location.hash = dest
@@ -173,7 +184,7 @@ function App() {
       </Suspense>
       <footer className="wrap site-footer">
         <span>Calculated on this device</span>
-        <a href="./about.html">
+        <a href={installed ? 'https://nabil-2.github.io/safar/about.html' : './about.html'}>
           <CircleHelp size={15} />
           About Safar
         </a>
@@ -191,4 +202,12 @@ function App() {
     </>
   )
 }
-createRoot(document.getElementById('root')!).render(<App />)
+function render() {
+  createRoot(document.getElementById('root')!).render(<App />)
+}
+if (installed)
+  void import('./mobile/device')
+    .then((m) => m.initialize())
+    .catch(() => {})
+    .then(render)
+else render()

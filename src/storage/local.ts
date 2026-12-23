@@ -8,6 +8,7 @@ import {
   type Rules,
 } from '../astro/rules'
 import { clamp } from '../astro/math'
+import { installed } from '../mobile/platform'
 import { berlin } from '../geo/places'
 import { validPoint } from '../geo/geometry'
 import { validZone } from '../geo/time'
@@ -271,11 +272,19 @@ async function request<T>(
   })
 }
 export async function savedTrips(): Promise<Journey[]> {
-  const all = await request<Journey[]>('journeys', 'readonly', (s) => s.getAll())
+  const all = installed
+    ? await (await import('../mobile/trips')).nativeTrips()
+    : await request<Journey[]>('journeys', 'readonly', (s) => s.getAll())
   return all.sort((a, b) => b.savedAt - a.savedAt)
 }
-export const saveTrip = (trip: Journey) => request('journeys', 'readwrite', (s) => s.put(trip))
-export const removeTrip = (id: string) => request('journeys', 'readwrite', (s) => s.delete(id))
+export async function saveTrip(trip: Journey) {
+  if (installed) return (await import('../mobile/trips')).saveNativeTrip(trip)
+  await request('journeys', 'readwrite', (s) => s.put(trip))
+}
+export async function removeTrip(id: string) {
+  if (installed) return (await import('../mobile/trips')).removeNativeTrip(id)
+  await request('journeys', 'readwrite', (s) => s.delete(id))
+}
 export interface Draft {
   name: string
   legs: Leg[]

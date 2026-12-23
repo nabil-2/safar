@@ -1,4 +1,5 @@
 import type { Journey, Leg } from '../travel/types'
+import { android, installed } from '../mobile/platform'
 import { AdjustTimes } from './AdjustTimes'
 import { ComparePaths } from './ComparePaths'
 import { PrintJourney } from './PrintJourney'
@@ -108,6 +109,7 @@ function Downloads({
   const [busy, setBusy] = useState<DownloadKind>()
   const [sampling, select] = useState(false)
   const [minutes, setMinutes] = useState(15)
+  const [share, setShare] = useState(false)
   const controller = useRef(new AbortController())
   useEffect(() => () => controller.current.abort(), [])
   const [message, setMessage] = useState('')
@@ -118,8 +120,8 @@ function Downloads({
       setError('')
       setMessage('')
       const { download } = await import('../storage/exports')
-      await download(journey, kind, prefs, minutes, controller.current.signal)
-      setMessage('Download requested. Check your files before leaving.')
+      const status = await download(journey, kind, prefs, minutes, controller.current.signal, share)
+      setMessage(status ?? '')
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -127,7 +129,26 @@ function Downloads({
     }
   }
   return (
-    <Modal title="Download trip" subtitle={journey.name} onClose={close}>
+    <Modal
+      title={installed ? 'Export trip' : 'Download trip'}
+      subtitle={journey.name}
+      onClose={close}
+    >
+      {android && (
+        <Switch
+          title="Share with another app"
+          hint={
+            share ? 'Choose an app after selecting a format.' : 'Save to a folder on this device.'
+          }
+          checked={share}
+          onChange={setShare}
+        />
+      )}
+      {installed && !android && (
+        <p className="hint">
+          Choose a format, then select Save to Files or an app in the share sheet.
+        </p>
+      )}
       {sampling ? (
         <div className="form-stack">
           <label className="form-field">
@@ -150,7 +171,7 @@ function Downloads({
             ) : (
               <>
                 <Download size={15} />
-                Download position CSV
+                {installed ? 'Export' : 'Download'} position CSV
               </>
             )}
           </button>
@@ -203,8 +224,14 @@ function Downloads({
       <button
         className="secondary"
         onClick={() => {
-          close()
-          setTimeout(() => window.print(), 100)
+          if (installed) {
+            void import('../mobile/documents')
+              .then((m) => m.printTrip(journey.name))
+              .catch((e) => setError(errorText(e)))
+          } else {
+            close()
+            setTimeout(() => window.print(), 100)
+          }
         }}
       >
         <Printer size={16} />
@@ -421,7 +448,7 @@ export default function JourneyView(props: ViewProps) {
           </button>
           <button className="secondary" onClick={() => setShowDownload(true)}>
             <Download size={16} />
-            Download
+            {installed ? 'Export' : 'Download'}
           </button>
           <button
             className={saved ? 'saved-button secondary' : 'primary'}
@@ -567,8 +594,8 @@ export default function JourneyView(props: ViewProps) {
             />
           </label>
           <p>
-            The map overview, timed route, prayer timeline and calculation settings will be saved in
-            this browser.
+            The map overview, timed route, prayer timeline and calculation settings will be saved on
+            this device.
           </p>
           {!ready && (
             <Notice>
