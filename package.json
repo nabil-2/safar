@@ -20,8 +20,9 @@
     "preview": "vite preview",
     "test:e2e": "playwright test",
     "check": "npm run test && npm run build && npm run test:e2e",
-    "predev": "node tools/build-travel.mjs",
-    "prebuild": "node tools/build-travel.mjs"
+    "predev": "npm run travel-files",
+    "prebuild": "npm run travel-files",
+    "travel-files": "node tools/build-travel.mjs && tsx tools/build-example.ts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "5.3.1",

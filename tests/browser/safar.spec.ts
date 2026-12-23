@@ -390,6 +390,45 @@ test('the public introduction uses the same offline solar calculation for its al
   await expect(page.locator('.daily')).toBeVisible()
 })
 
+test('the offline sample links prayer rows and flight positions on a phone', async ({
+  page,
+  context,
+}) => {
+  await today(page)
+  await context.setOffline(true)
+  await page.setViewportSize({ width: 320, height: 820 })
+  await page.goto('./about.html#sample')
+  await noOverflow(page)
+  await page.getByRole('link', { name: /Open sample trip/ }).click()
+  await expect(page.locator('#day b')).toHaveCount(6)
+  await expect(page.locator('#comparisons details')).toHaveCount(2)
+  await expect(page.locator('#events [data-name="Fajr"]')).toHaveCount(2)
+  const slider = page.locator('#at')
+  await slider.press('Home')
+  await page.locator('#next').click()
+  await expect(page.locator('#focus')).toContainText('Fajr · 06:19 UTC')
+  await expect(page.locator('#position')).toContainText('JFK → FRA')
+  await expect(page.locator('#height')).toContainText('above ground')
+  const pin = page.locator('#pin')
+  const first = await pin.getAttribute('style')
+  await page.locator('#events [data-name="Fajr"]').last().click()
+  await expect(page.locator('#focus')).toContainText('Fajr · 21:55 UTC')
+  await expect(page.locator('#position')).toContainText('FRA → SIN')
+  expect(await pin.getAttribute('style')).not.toEqual(first)
+  await page.locator('#back').click()
+  await expect(page.locator('#events [aria-current]')).toBeFocused()
+  await page.locator('#events [data-name="Depart FRA"]').click()
+  await expect(page.locator('#position')).toContainText('FRA → SIN')
+  await slider.press('ArrowLeft')
+  await expect(page.locator('#position')).toContainText('Layover in FRA')
+  const box = (await page.locator('#map').boundingBox())!
+  await page
+    .locator('#map')
+    .click({ position: { x: (541 * box.width) / 1400, y: (68 * box.height) / 500 } })
+  await expect(page.locator('#focus')).toContainText('Fajr · 06:19 UTC')
+  await noOverflow(page)
+})
+
 test('historical timing lookups are cached separately from path observations', async ({
   page,
   context,

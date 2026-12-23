@@ -24,7 +24,8 @@
           ><img src="./safar.svg" width="38" height="38" alt="" />Safar</a
         >
         <nav>
-          <a href="#height">Try the calculator</a><a href="#offline">Offline access</a
+          <a href="#height">Try the calculator</a><a href="#sample">Sample trip</a
+          ><a href="#offline">Offline access</a
           ><a href="https://github.com/nabil-2/safar">GitHub</a>
         </nav>
         <a href="./" class="primary">Open Safar <span aria-hidden="true">↗</span></a>
@@ -105,6 +106,39 @@
             <input id="level" type="range" min="0" max="12500" step="50" value="11000" />
             <div class="split"><small>Sea level</small><small>12,500 m</small></div>
           </div>
+        </div>
+      </section>
+      <section class="demo sample-trip panel" id="sample">
+        <div class="demo-text">
+          <div class="overline">Sample trip · SQ25</div>
+          <h2>New York to Singapore via Frankfurt</h2>
+          <p>
+            On this 20-hour journey, dawn arrives twice. Select a prayer to find it on the map, then
+            compare the times along different flight paths.
+          </p>
+          <a class="primary" href="./examples/sq25.html"
+            >Open sample trip <span aria-hidden="true">→</span></a
+          >
+          <div class="intro-links">
+            <a href="./examples/sq25.html" download>Download HTML</a>
+            <a href="./examples/sq25.json" download>Safar backup</a>
+            <a href="./examples/sq25.gpx" download>GPX map</a>
+          </div>
+        </div>
+        <div class="sample-preview">
+          <div class="split">
+            <span>JFK<small>21 Jan · 20:38</small></span>
+            <span>FRA<small>2h 39m stop</small></span>
+            <span>SIN<small>23 Jan · 06:09</small></span>
+          </div>
+          <img
+            width="1400"
+            height="500"
+            loading="lazy"
+            src="./art/jfk-fra-sin.png"
+            alt="The planned track with gold markers for prayers and sunrise. Dashed sections fill gaps in the flight records."
+          />
+          <small>January 2027 · Estimated local times · Natural Earth · adsb.lol</small>
         </div>
       </section>
       <section class="intro-grid">

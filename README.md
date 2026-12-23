@@ -1,12 +1,14 @@
 # Safar
 
-[Open Safar](https://nabil-2.github.io/safar/) · [Plan a trip](https://nabil-2.github.io/safar/#plan) · [Try the altitude demo](https://nabil-2.github.io/safar/about.html#height)
+[Open Safar](https://nabil-2.github.io/safar/) · [Plan a trip](https://nabil-2.github.io/safar/#plan) · [Try the altitude demo](https://nabil-2.github.io/safar/about.html#height) · [Open a sample trip](https://nabil-2.github.io/safar/examples/sq25.html)
 
 Safar calculates Islamic prayer times for a place or a moving traveller. The Sun’s position, horizon correction, school rules and prayer crossings are computed on the device. It runs in a mobile or desktop browser and can be installed as a progressive web app.
 
 ![Daily prayer times, location, Qibla and trip planner](docs/today.jpg)
 
 ## Plan a journey
+
+The [sample travel file](https://nabil-2.github.io/safar/about.html#sample) follows an estimated SQ25 from New York via Frankfurt to Singapore. Explore the two Fajr crossings or download the file to use without internet. Import the sample JSON in **Saved trips** to adjust the itinerary or recalculate with your own settings.
 
 1. Open **Trip planner**. Choose **Flight number**, **Airports** or **Multi-city**. For a connecting trip, choose Multi-city and **Try SQ25 via FRA**. The second sector departs Frankfurt on the next local day.
 2. Check the route, altitude, evidence and both airport clocks. Choose **Add another leg** to connect more flights, trains, buses or road segments. The planner includes time spent between legs.
@@ -50,7 +52,7 @@ The default calculation is based on Harun Acaroğlu’s doctoral thesis, *The Ca
 
 ## Download formats
 
-- **Offline travel file** gives you a printable HTML page with the map, timeline and a local solar calculator. Open it in a browser with JavaScript to inspect positions.
+- **Offline travel file** gives you a printable HTML page with the map, timeline and a local solar calculator. Open it in a browser with JavaScript. Select a prayer, tap the track or move the slider to inspect a position. Arrow keys move one minute and Page Up or Down moves 15 minutes.
 - **Safar backup** saves JSON. Import it from Saved trips to restore an itinerary and recalculate it.
 - **Prayer timeline** lists all crossings as CSV. **Prayer times by position** samples the full local day at a chosen interval. **Timed route** exports the path with UTC, ground, observer and horizon heights in metres.
 - **Calendar** adds forward prayer starts and sunrise as UTC events. **Print** also works with a browser’s PDF option.
@@ -78,6 +80,8 @@ npm run preview
 ```
 
 The check runs unit tests, TypeScript, the production build and Playwright scenarios. The build creates the standalone travel script, bundles the worker, and hashes the offline assets. Deploy the contents of `dist/`, including `.nojekyll`, to the root of the `gh-pages` branch. Source lives on `main`.
+
+The build also runs [the sample trip generator](tools/build-example.ts) offline against the local flight archives. It produces the HTML, JSON and GPX examples. The sample image is the offline map rendered when exporting this trip in Safar. If the chosen paths or crossing positions change, refresh `public/art/jfk-fra-sin.png` from the exported file and check the new map markers.
 
 Run `npm run check:data` to validate all local flight files. Use `npm run check:forecast` and `npm run check:paths` to reproduce the backtests. The longer `npm run check:ranges` tests the multi-path comparisons in both seasons. The [annual comparison](docs/calculations.md#reproducing-the-berlin-check) uses your own copy of the dissertation.
 

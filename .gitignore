@@ -12,4 +12,5 @@ __pycache__/
 
 .cache/
 public/travel-script.js
+public/examples/
 public/notices.txt
