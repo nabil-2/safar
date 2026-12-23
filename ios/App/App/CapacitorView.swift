@@ -21,7 +21,7 @@ final class SafarViewController: CAPBridgeViewController {
 final class SafarDocuments: CAPPlugin, CAPBridgedPlugin {
     let identifier = "SafarDocuments"
     let jsName = "SafarDocuments"
-    let pluginMethods = [CAPPluginMethod(name: "print", returnType: CAPPluginReturnPromise)]
+    let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "print", returnType: CAPPluginReturnPromise)]
 
     @objc func print(_ call: CAPPluginCall) {
         DispatchQueue.main.async { [weak self] in

@@ -56,8 +56,17 @@
   const snapshot = async (step, detail) => {
     await document.fonts.ready
     await wait(420)
-    const width = document.documentElement.scrollWidth
-    check(width <= innerWidth + 1, step + ' overflows horizontally, ' + width + ' > ' + innerWidth)
+    const root = document.documentElement
+    const width = root.scrollWidth
+    check(
+      width <= root.clientWidth + 1,
+      step + ' overflows horizontally, ' + width + ' > ' + root.clientWidth,
+    )
+    const main = Array.from(document.querySelectorAll('main')).find((el) => el.offsetHeight > 0)
+    check(
+      main && main.clientWidth >= Math.min(280, root.clientWidth * 0.8),
+      'Collapsed ' + step + ' layout',
+    )
     check(!log.length, log.join(', '))
     await result(step, detail)
   }
