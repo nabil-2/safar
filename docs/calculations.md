@@ -43,6 +43,16 @@ Two safeguards are enabled initially. When a fixed Isha interval would reach daw
 
 For continuous light or darkness, the default interpolates missing events between surviving boundaries in the proportions of the reference day (eqs. 6.35–36). Consecutive meridian passages serve as anchors when no other event remains. These results are marked as estimates. The observed-only option leaves unavailable times blank.
 
+## Crossing a prayer boundary in motion
+
+The [route solver](../src/travel/events.ts) looks for an instant when the traveller's time and a prayer boundary at their current coordinates and height agree. It compares unrounded UTC instants, choosing the closest solar cycle when the date changes. Local clocks and rounding are applied for display. A time zone change alone cannot create a prayer crossing.
+
+The solver samples every minute while moving and every 30 minutes at a layover. It also checks the endpoints, significant changes in effective height, gaps and transitions into or out of a layover. Between samples the path uses great-circle interpolation and time-weighted heights. A sign change is refined by a safeguarded secant search, targeting a difference below 20 milliseconds or a bracket of 50 milliseconds. These are numerical stopping criteria. Very brief reversals within a sample interval can be missed, and a sparse track can shift a time by many minutes.
+
+Climbing just after sunset can reveal the Sun again. Safar retains the reverse crossing and the later sunset. If the locally selected calculation rule changes abruptly and the residual exceeds a second, the timeline marks a rule change. Only forward starts and sunrise go into a calendar export.
+
+**At point** computes a complete day as if the traveller stayed at those coordinates and altitude. **Before & after the trip** separately looks up to 24 hours outside each endpoint for a prayer start, including any intervening sunrise. It uses the first and last route points for ground travel or uploaded tracks. For a flight, the airport location, airport elevation, level ground and a standing height of 1.7 m replace any airborne fix. These additional times stay on each stop's local clock and are excluded from moving crossings.
+
 ## Reproducing the Berlin check
 
 The numerical test in [prayer.test.ts](../tests/prayer.test.ts) checks the worked example for 16 September 2024 and the travel extensions. Use the same height and bounds for an annual comparison. The southern coordinate printed in equation 4.91 is 52°30′17.68″, which would place the listed high point outside the rectangle. The annual table agrees much more closely with 52°20′17.68″. The validation uses the latter latitude, the other three published limits and 118 m over a zero reference. It treats the city sunrise as the latest crossing rounded down, as in appendix B. The appendix also differs by one minute from the May example in the text.

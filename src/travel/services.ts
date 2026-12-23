@@ -54,18 +54,23 @@ export function lookupService(hints: Uint8Array, query: string, partial = false,
     else hi = mid
   }
   const matches: Service[] = []
+  const peak = new Map<string, number>()
   while (lo < rows && (partial ? call(lo).startsWith(key) : call(lo) === key)) {
     const offset = lo * 16
-    matches.push([
-      call(lo),
-      str(offset + 8, 3),
-      str(offset + 11, 3),
-      hints[offset + 14] * 256 + hints[offset + 15],
-    ])
+    const number = call(lo)
+    if (partial && matches.length >= limit && !peak.has(number)) break
+    const count = hints[offset + 14] * 256 + hints[offset + 15]
+    peak.set(number, Math.max(peak.get(number) ?? 0, count))
+    matches.push([number, str(offset + 8, 3), str(offset + 11, 3), count])
     lo++
-    if (partial && matches.length >= limit) break
   }
-  return matches.sort((a, b) => b[3] - a[3]).slice(0, limit)
+  // Keep the independent route catalogue (zero count) and substantial
+  // alternate sectors. A few diversions or reversed callsigns shouldn't
+  // corroborate a forecast. The dated observations remain searchable.
+  return matches
+    .filter(([call, , , n]) => !n || n >= 10 || n * 100 >= peak.get(call)!)
+    .sort((a, b) => b[3] - a[3])
+    .slice(0, limit)
 }
 
 const localMinute = (v: AirTime) =>

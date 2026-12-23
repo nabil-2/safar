@@ -18,6 +18,8 @@ Safar calculates Islamic prayer times for a place or a moving traveller. The Sun
 
 The timeline solves for prayer boundaries while you move. The schedule at a selected position tells you the times if you stayed there all day. They answer different questions. Time zones can change along the route, so the timeline starts on one clock and lets you switch to UTC, the arrival zone or the approximate local zone.
 
+Use **Next on route** to jump to the next main crossing from the selected position. **Before & after the trip** gives the last prayer start at the origin and the next one at the destination, each on its local clock. It opens automatically on short trips with no prayer starts. Both features work in the offline travel file.
+
 During the trip, **Following now** uses the device clock to follow the plan. **Find nearest point on route** requests one device location and selects the nearest planned position, showing how far it is from that fix. This keeps the planned time and altitude at that point. The course is estimated from successive positions and can differ from the direction the vehicle or your seat faces. For an independent calculation at your actual location, use the location button on **Today**.
 
 ## What stays available offline

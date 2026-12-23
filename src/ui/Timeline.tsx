@@ -20,6 +20,7 @@ import { solarPosition } from '../astro/sun'
 import { coordinateText } from '../geo/geometry'
 import { clock, dateLabel, duration, localDate, zoneLabel } from '../geo/time'
 import { firstTime, lastTime, where } from '../travel/path'
+import { aroundJourney, stopNote } from '../travel/around'
 import { nearestOnTrip, travelCourse } from '../travel/course'
 import { getPosition } from './Location'
 import {
@@ -27,6 +28,7 @@ import {
   atZone,
   localNoon,
   modeChoices,
+  nextCrossing,
   primaryEvent,
   timeline,
   type ClockMode,
@@ -53,6 +55,64 @@ interface MarkerProps {
   seek: (t: number) => void
   mode: ClockMode
 }
+
+function AroundTrip({
+  journey,
+  twelve,
+  expanded,
+}: {
+  journey: Journey
+  twelve: boolean
+  expanded: boolean
+}) {
+  const stops = useMemo(() => aroundJourney(journey), [journey])
+  return (
+    <details className="nearby-times" open={expanded}>
+      <summary>
+        Before &amp; after the trip <ChevronDown className="arrow" size={16} />
+      </summary>
+      <p className="hint">{stopNote(stops.some((s) => s.airport))}</p>
+      {stops.map(({ zone, name, label, prayer, sunrise, when }) => (
+        <div className="nearby-stop" key={when}>
+          <div>
+            <strong>
+              {prayer && (
+                <>
+                  <PrayerIcon event={prayer.key} />
+                  {names[prayer.key]}{' '}
+                  {isEstimate(prayer.basis) && <span className="estimated">Est.</span>} ·{' '}
+                </>
+              )}
+              {name}
+            </strong>
+            <small>{label}</small>
+            {sunrise && (
+              <small>
+                Sunrise {clock(sunrise.display, zone, twelve)} {zoneLabel(sunrise.display, zone)}
+                {isEstimate(sunrise.basis) && ' · Est.'}
+              </small>
+            )}
+            {prayer?.conflict && (
+              <small className="warning">Overlapping times · check settings</small>
+            )}
+            {prayer?.skippedOffset && (
+              <small className="warning">Offset skipped to keep times in order</small>
+            )}
+          </div>
+          {prayer && (
+            <div>
+              <b>{clock(prayer.display, zone, twelve)}</b>
+              <small>
+                {dateLabel(prayer.display, zone)} · {zoneLabel(prayer.display, zone)}
+              </small>
+            </div>
+          )}
+        </div>
+      ))}
+    </details>
+  )
+}
+
 export function Timeline({
   journey,
   prefs,
@@ -68,6 +128,9 @@ export function Timeline({
   const start = firstTime(legs)
   const { twelve, feet } = prefs
   const count = events.filter((e) => primaryEvent(e.key)).length
+  const hasPrayer = events.some(
+    (e) => e.key !== 'sunrise' && primaryEvent(e.key) && e.direction === 'forward',
+  )
   const uncertain = events.some((e) => e.direction !== 'forward')
   const [detail, setDetail] = useState(true)
   let current = ''
@@ -94,12 +157,12 @@ export function Timeline({
       <p className="timeline-intro">
         {mode === 'local'
           ? 'Clocks follow the route. Time zones at sea and near borders are approximate.'
-          : 'All times in ' + eventZone(legs, mode, 'UTC').replace(/_/g, ' ') + '.'}{' '}
+          : 'Timeline in ' + eventZone(legs, mode, 'UTC').replace(/_/g, ' ') + '.'}{' '}
         Select an event to see its position.
       </p>
       {!count && !full && (
         <Notice>
-          No main prayer or sunrise crossing on this stretch. Check the times at each stop.
+          No prayer start or sunrise on this stretch. See the times before and after the trip below.
         </Notice>
       )}
       {uncertain && (
@@ -197,6 +260,7 @@ export function Timeline({
         {full ? 'Show main times' : 'Show all crossings'}
         <ChevronDown size={15} className={full ? 'flip' : ''} />
       </button>
+      <AroundTrip journey={journey} twelve={twelve} expanded={!hasPrayer} />
     </section>
   )
 }
@@ -239,6 +303,7 @@ export function Elevation({
   const zone = eventZone(legs, mode, local)
   const t = clock(at, zone, prefs.twelve)
   const inRange = now >= start && now <= end
+  const next = nextCrossing(events, at)
   const jump = (t: number) => seek(clamp(t, start, end))
   return (
     <section className="elevation">
@@ -323,8 +388,17 @@ export function Elevation({
         </div>
         <button onClick={() => seek(end)}>Arrival</button>
       </div>
-      <div className="split">
-        <p className="hint">Drag the altitude chart or tap your route.</p>
+      <div className="split route-actions">
+        {(!next || (!inRange && at === start)) && (
+          <p className="hint">Drag the altitude chart or tap your route.</p>
+        )}
+        {next && (
+          <button className="text-btn" onClick={() => seek(next.event.t)}>
+            <PrayerIcon event={next.event.key} />
+            {next.text}
+            <ChevronRight size={14} />
+          </button>
+        )}
         {inRange && (
           <button className="text-btn" onClick={() => follow(!live)}>
             {live ? (

@@ -1,9 +1,31 @@
-import { mainKeys, type EventKey } from '../astro/rules'
-import { zoneAt, candidates, localDate } from '../geo/time'
+import { mainKeys, names, type EventKey } from '../astro/rules'
+import { MIN } from '../astro/math'
+import { isEstimate } from '../astro/schedule'
+import { zoneAt, candidates, duration, localDate } from '../geo/time'
 import { startOf, endOf, shortName } from './path'
 import type { Crossing, Leg, TrackPoint } from './types'
 
 export const primaryEvent = (k: EventKey) => mainKeys.some((v) => k === v)
+export function nextCrossing(events: Crossing[], at: number) {
+  const event = events.find((e) => e.t > at + 1 && primaryEvent(e.key))
+  if (!event) return
+  const delta = event.t - at
+  const label =
+    event.direction === 'reverse'
+      ? 'Reverse crossing'
+      : event.direction === 'rule-change'
+        ? 'Rule change'
+        : 'Next on route'
+  const wait = delta < MIN ? 'under 1 min' : duration(delta)
+  const text =
+    label +
+    ' · ' +
+    names[event.key] +
+    ' in ' +
+    wait +
+    (event.conflict ? ' · Overlap' : isEstimate(event.basis) || event.point.gap ? ' · Est.' : '')
+  return { event, text }
+}
 export type ClockMode = 'departure' | 'arrival' | 'local' | 'utc'
 export const modeChoices: Record<ClockMode, string> = {
   departure: 'Departure time',

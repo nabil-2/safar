@@ -1,7 +1,7 @@
 import { DAY, HOUR, MIN, clamp } from '../astro/math'
 import { displayTime, schedule, type Moment, type Times } from '../astro/schedule'
 import { rounded, type Rules, type EventKey } from '../astro/rules'
-import { zoneAt } from '../geo/time'
+import { atZone } from './presentation'
 import { along, endOf, startOf } from './path'
 import type { Crossing, Leg, TrackPoint } from './types'
 
@@ -59,6 +59,7 @@ function event(
   key: EventKey,
   value: Sample,
   idx: number,
+  leg: Leg,
   rules: Rules,
   direction: Crossing['direction'],
 ): Crossing {
@@ -79,7 +80,7 @@ function event(
     conflict: times[key].conflict,
     direction,
     leg: idx,
-    zone: zoneAt(point),
+    zone: atZone(point, leg),
   }
 }
 
@@ -160,6 +161,7 @@ export function crossingTimes(legs: Leg[], rules: Rules) {
             k,
             hit,
             idx,
+            leg,
             rules,
             discontinuity
               ? 'rule-change'

@@ -53,6 +53,25 @@ test('A diversion is kept on its observed date without becoming the regular serv
   assert.ok(dated.clocks.some((x) => x.from.code === 'RDU' && x.timing.kind === 'dated'))
 })
 
+test('A few reversed callsigns do not suggest the opposite direction for a daily service', () => {
+  const hints = lookupService(services, 'LH400')
+  assert.deepEqual(hints, [['DLH400', 'FRA', 'JFK', 874]])
+  const proposals = data('LH400', '2027-01-14')
+  const { clocks } = corroboratedRoutes([], proposals, hints)
+  assert.deepEqual(
+    clocks.map((c) => c.from.code),
+    ['FRA'],
+  )
+  const reverse = proposals.find((c) => c.from.code === 'JFK')!
+  const recorded = data('LH400', reverse.timing.firstDate)
+  assert.ok(
+    corroboratedRoutes([], recorded, hints).clocks.some(
+      (c) => c.from.code === 'JFK' && c.timing.kind === 'dated',
+    ),
+  )
+  assert.equal(lookupService(services, 'SQ25').length, 2)
+})
+
 test('Borrowed paths retain the ticket label and cannot be mistaken for recordings of it', async () => {
   const from = dir.airport('LHR')!,
     to = dir.airport('JFK')!

@@ -94,7 +94,18 @@ test('flight sequence, layover, route scrubbing, recalculate and offline saved t
   await expect(page.locator('.tl-wait')).toContainText('layover')
   await expect(page.locator('.tl-entry').filter({ hasText: 'Fajr' })).toHaveCount(2)
   await expect(page.locator('.tl-entry').filter({ hasText: 'Asr' })).toHaveCount(1)
+  await page
+    .locator('.route-actions')
+    .getByRole('button', { name: /Next on route · Fajr/ })
+    .click()
+  await expect(page.locator('.tl-entry.selected')).toContainText('Fajr')
+  await expect(page.locator('.route-actions')).toContainText('Next on route · Sunrise')
+  await page.locator('.nearby-times summary').click()
+  await expect(page.locator('.nearby-stop').first()).toContainText('JFK')
+  await expect(page.locator('.nearby-stop').last()).toContainText('SIN')
+  const localClocks = await page.locator('.nearby-times').innerText()
   await field(page, 'Timeline time zone').selectOption('utc')
+  expect(await page.locator('.nearby-times').innerText()).toEqual(localClocks)
   await page.locator('.tl-entry').filter({ hasText: 'Asr' }).click()
   await expect(page.locator('.tl-detail')).toContainText('Coverage gap')
   await button(page, 'Save offline').click()
@@ -173,7 +184,14 @@ test('a recorded track, portable file, data files and backup round trip with no 
   })
   await page.goto(pathToFileURL(info.outputPath('travel.html')).href)
   await expect(page.locator('#day b')).toHaveCount(6)
+  await expect(page.locator('#nearby .entry')).toHaveCount(2)
+  await expect(page.locator('#nearby')).toContainText('before departure')
+  await expect(page.locator('#nearby')).toContainText('after arrival')
+  await expect(page.locator('#nearby')).toContainText('FRA')
+  await expect(page.locator('#nearby')).toContainText('JFK')
   await expect(page.locator('#qibla')).toContainText('Qibla')
+  await page.locator('#next').click()
+  await expect(page.locator('#progress')).not.toHaveText(/^0m /)
   await page.locator('.entry').nth(1).click()
   await expect(page.locator('#progress')).not.toHaveText(/^0m /)
   expect(requests).toEqual([])
@@ -247,6 +265,34 @@ test('roads retain durations, ground height and directions in a saved offline le
   await page.locator('.steps button').nth(1).click()
   await expect(page.locator('.rail-controls')).toContainText('1h / 3h')
   await expect(page.locator('.point-card')).toContainText('Above ground 1 m')
+})
+
+test('a late short trip shows prayer starts on both sides of local midnight offline', async ({
+  page,
+  context,
+}) => {
+  await page.setViewportSize({ width: 320, height: 715 })
+  await today(page)
+  await context.setOffline(true)
+  await button(page, 'Plan a trip').click()
+  await button(page, 'Track').click()
+  await field(page, 'Import track').setInputFiles({
+    name: 'night.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'time_utc,lat,lon,altitude_m\n2026-03-20T22:40Z,50.03,8.56,111\n2026-03-20T23:20Z,50.07,8.56,115\n',
+    ),
+  })
+  await button(page, 'Review track').click()
+  await computed(page)
+  await expect(page.locator('.timeline-rows .tl-entry')).toHaveCount(2)
+  const stops = page.locator('.nearby-stop')
+  await expect(stops.first()).toBeVisible()
+  await expect(stops.first()).toContainText('Isha')
+  await expect(stops.first()).toContainText('20 Mar')
+  await expect(stops.last()).toContainText('Fajr')
+  await expect(stops.last()).toContainText('21 Mar')
+  await noOverflow(page)
 })
 
 test('phone route import is local, with exact times and heights', async ({ page, context }) => {

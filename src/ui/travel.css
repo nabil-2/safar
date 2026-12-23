@@ -931,6 +931,19 @@ main.result-page {
 .elevation > .split .text-btn {
   font-size: 12px;
 }
+.route-actions {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.route-actions .text-btn {
+  max-width: 100%;
+  text-align: left;
+  gap: 5px;
+}
+.route-actions .prayer-icon {
+  width: 20px;
+  height: 20px;
+}
 .timeline,
 .point-card,
 .details-card {
@@ -1106,6 +1119,50 @@ main.result-page {
 }
 .timeline .more-btn {
   margin-top: 12px;
+}
+.nearby-times {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.nearby-times summary {
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 630;
+  min-height: 45px;
+}
+.nearby-stop {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  padding: 13px 0;
+  overflow-wrap: anywhere;
+}
+.nearby-stop + .nearby-stop {
+  border-top: 1px dashed var(--soft-line);
+}
+.nearby-stop div:nth-child(2) {
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 46%;
+  font-variant-numeric: tabular-nums;
+}
+.nearby-stop strong {
+  font-size: 15px;
+}
+.nearby-stop small {
+  font-size: 12px;
+  margin-top: 3px;
+}
+.nearby-stop .prayer-icon {
+  height: 20px;
+  width: 20px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.nearby-stop .estimated {
+  display: inline-flex;
 }
 .point-card > .split {
   flex-wrap: wrap;

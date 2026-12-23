@@ -2,7 +2,7 @@ import type { Journey } from '../travel/types'
 import { names, mainKeys } from '../astro/rules'
 import { displayTime, isEstimate, schedule } from '../astro/schedule'
 import { firstTime, lastTime, where } from '../travel/path'
-import { atZone, localNoon, trackDescription } from '../travel/presentation'
+import { atZone, localNoon, trackDescription, nextCrossing } from '../travel/presentation'
 import { clock, dateLabel, duration, zoneLabel, dayDifference, localDate } from '../geo/time'
 import { coordinateText, qibla, headingLabel } from '../geo/geometry'
 import { clamp } from '../astro/math'
@@ -28,6 +28,11 @@ function change(t: number) {
   const bearing = qibla(point).degrees
   const relative = relativeQibla(bearing, travelCourse(leg, t))
   byId('progress').textContent = duration(t - start) + ' of ' + duration(end - start)
+  const next = nextCrossing(j.events, t)
+  const jump = byId('next')
+  jump.hidden = !next
+  jump.textContent = next?.text || ''
+  jump.onclick = next ? () => change(next.event.t) : null
   byId('position').textContent = trackDescription(leg) + ' · ' + coordinateText(point, 4)
   byId('local').textContent =
     dateLabel(t, zone, true) +

@@ -3,6 +3,7 @@ import { isEstimate } from '../astro/schedule'
 import { coordinateText } from '../geo/geometry'
 import { clock, dateLabel, duration, zoneLabel } from '../geo/time'
 import { firstTime, lastTime } from '../travel/path'
+import { aroundJourney, stopNote } from '../travel/around'
 import { timeline, trackDescription, type Row } from '../travel/presentation'
 import type { Journey } from '../travel/types'
 import type { Prefs } from './local'
@@ -24,7 +25,7 @@ const css = `
   #explore{scroll-margin:20px;background:#e6f4ee}
   button{font:inherit;color:inherit;cursor:pointer;background:none;border:0;text-align:left;padding:0}
   .entry{width:100%;display:grid;grid-template-columns:125px 155px 1fr;gap:14px;align-items:center;padding:11px 0;border-top:1px solid #dfe7df}
-  .entry:hover{color:#08685a}.entry small{display:block}
+  button.entry:hover{color:#08685a}.entry small{display:block}
   .entry b{font-weight:650;font-size:16px}
   .entry span{overflow-wrap:anywhere}
   .times{font-variant-numeric:tabular-nums}
@@ -32,7 +33,8 @@ const css = `
   #day{display:grid;grid-template-columns:repeat(6,1fr);margin:14px 0 5px;gap:8px}
   #day div{display:flex;flex-direction:column}
   #at{width:100%;accent-color:#08685a;cursor:pointer}
-  #now{float:right;color:#08685a;font-weight:650}
+  #now,#next{color:#08685a;font-weight:650}
+  #now{float:right}
   summary{cursor:pointer;font-weight:620}
   footer{margin-bottom:40px}
   @media(max-width:610px){
@@ -44,7 +46,7 @@ const css = `
     body{width:100%;font-size:12px;background:white}
     .entry{break-inside:avoid}
     figure,footer{break-inside:avoid}
-    #at,#now,details{display:none}
+    #at,#now,#next,details{display:none}
     img{max-height:230px;object-fit:contain}
   }
 `
@@ -66,11 +68,25 @@ export async function travelFile(j: Journey, prefs: Pick<Prefs, 'twelve' | 'feet
     '\\u003c',
   )
   const { legs, rules } = j
+  const stops = aroundJourney(j)
   const start = firstTime(legs),
     end = lastTime(legs),
     origin = legs[0].from.zone
   const height = (h: number) =>
     Math.round(prefs.feet ? h / 0.3048 : h) + (prefs.feet ? ' ft' : ' m')
+  const nearby = stops
+    .map(({ name, zone, prayer, label, sunrise }) => {
+      const time = (t: number) => clock(t, zone, prefs.twelve) + ' ' + zoneLabel(t, zone)
+      const rise = sunrise
+        ? 'Sunrise ' + time(sunrise.display) + (isEstimate(sunrise.basis) ? ' *' : '')
+        : ''
+      return `<div class="entry">
+      <span class="times">${prayer ? '<b>' + time(prayer.display) + '</b><small>' + dateLabel(prayer.display, zone, true) + '</small>' : '—'}</span>
+      <span><b>${prayer ? names[prayer.key] + (isEstimate(prayer.basis) ? ' *' : '') : '—'}</b><small>${html(name)}</small></span>
+      <span>${label}<small>${rise}${prayer?.conflict ? ' Overlapping times.' : ''}${prayer?.skippedOffset ? ' Offset skipped.' : ''}</small></span>
+      </div>`
+    })
+    .join('')
   const entry = (r: Row) => {
     const e = r.event
     const t = e?.display ?? r.t
@@ -100,8 +116,11 @@ export async function travelFile(j: Journey, prefs: Pick<Prefs, 'twelve' | 'feet
 <section><h2>Prayer timeline</h2><p>UTC and approximate local times. Select a row to inspect that position.</p>
 ${timeline(legs, j.events).map(entry).join('')}
 <p><small>* High-latitude estimate. Reverse crossings and rule changes need special consideration. Check local guidance.</small></p></section>
+<section id="nearby"><h2>Before &amp; after the trip</h2><p>${stopNote(stops.some((s) => s.airport))}</p>
+${nearby}</section>
 <section id="explore" hidden><h2>Explore the route</h2>
 <button id="now">Jump to now</button><label for="at" id="progress"></label><input id="at" type="range" step="1">
+<button id="next" hidden></button>
 <p id="position"></p><b id="local"></b><p id="height"></p><p id="qibla"></p>
 <div id="day"></div><small>Local times if you stayed at this point all day. * Estimated time.</small></section>
 <details><summary>All solar and prayer crossings</summary>${timeline(legs, j.events, true).map(entry).join('')}</details>

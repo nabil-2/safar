@@ -4,6 +4,9 @@ import { HOUR, MIN } from '../src/astro/math'
 import { convention, mainKeys } from '../src/astro/rules'
 import { displayTime, schedule } from '../src/astro/schedule'
 import { crossingTimes } from '../src/travel/events'
+import { aroundJourney } from '../src/travel/around'
+import { nextCrossing } from '../src/travel/presentation'
+import { localDate } from '../src/geo/time'
 import {
   along,
   checked,
@@ -55,17 +58,71 @@ test('Stationary journey agrees with fixed times, even during a 24-hour stop', (
   const leg: Leg = checked({
     mode: 'layover',
     source: 'wait',
-    from: frankfurt,
-    to: frankfurt,
+    from: { ...frankfurt, zone: 'UTC' },
+    to: { ...frankfurt, zone: 'UTC' },
     points: [morning, { ...morning, t: a + 24 * HOUR }],
   })
   const results = crossingTimes([leg], rules)
+  assert.ok(results.every((e) => e.zone === 'UTC'))
   const fixed = schedule(morning, a + 12 * HOUR, rules)
   for (const key of mainKeys) {
     const list = results.filter((v) => v.key === key)
     assert.equal(list.length, 1)
     assert.ok(Math.abs(list[0].t - fixed[key].time!) < 100)
   }
+})
+
+test('A short late trip shows Isha and the next day’s Fajr without adding in-trip events', () => {
+  const start = Date.parse('2026-03-20T22:40Z')
+  const leg = viaLeg([frankfurt, { ...frankfurt, lat: 50.07 }], start, start + 40 * MIN, 1.7, 'bus')
+  assert.equal(
+    crossingTimes([leg], rules).filter((e) => mainKeys.some((k) => k === e.key)).length,
+    0,
+  )
+  const [before, after] = aroundJourney({ legs: [leg], rules })
+  assert.equal(before.prayer?.key, 'isha')
+  assert.equal(after.prayer?.key, 'fajr')
+  assert.equal(localDate(before.prayer!.time, before.zone), '2026-03-20')
+  assert.equal(localDate(after.prayer!.time, after.zone), '2026-03-21')
+  assert.ok(before.prayer!.gap > 0 && after.prayer!.gap > 0)
+})
+
+test('Nearby times use airport ground, distinguish sunrise and respect exact boundaries', () => {
+  const site = { ...frankfurt, altitude: frankfurt.ground + 1.7, horizon: frankfurt.ground }
+  const day = schedule(site, t + 6 * HOUR, rules)
+  const airborne = { ...site, t: day.sunrise.time! + 30 * MIN, altitude: 1000, lat: 49.8 }
+  const flightLeg = {
+    ...flight,
+    points: [airborne, ...flight.points.filter((p) => p.t > airborne.t)],
+  }
+  const [early, late] = aroundJourney({ legs: [flightLeg], rules })
+  assert.equal(early.prayer?.key, 'fajr')
+  assert.equal(early.prayer?.display, displayTime(day, 'fajr', rules))
+  assert.equal(early.sunrise?.display, displayTime(day, 'sunrise', rules))
+  assert.equal(late.zone, 'Asia/Dubai')
+  const stationary: Leg = {
+    ...flight,
+    mode: 'track',
+    to: frankfurt,
+    points: [
+      { ...site, t: day.dhuhr.time! },
+      { ...site, t: day.asr.time! },
+    ],
+  }
+  const [prev, next] = aroundJourney({ legs: [stationary], rules })
+  assert.equal(prev.prayer?.key, 'fajr')
+  assert.equal(next.prayer?.key, 'maghrib')
+})
+
+test('The arrival clock and solar day are local across the international date line', () => {
+  const dep = { ...dubai, lat: -17, lon: 179, zone: 'Pacific/Fiji' }
+  const arr = { ...dubai, lat: -17, lon: -179, zone: 'Pacific/Pago_Pago' }
+  const start = Date.parse('2026-03-20T02:00Z')
+  const leg = greatCircleFlight(dep, arr, start, start + HOUR, 5500)
+  const [a, b] = aroundJourney({ legs: [leg], rules })
+  assert.equal(localDate(a.prayer!.time, a.zone), '2026-03-20')
+  assert.equal(localDate(b.prayer!.time, b.zone), '2026-03-19')
+  assert.ok(a.prayer!.time < b.prayer!.time)
 })
 
 test('A climb after sunset can uncover the Sun, followed by another sunset', () => {
@@ -85,6 +142,9 @@ test('A climb after sunset can uncover the Sun, followed by another sunset', () 
     ['forward', 'reverse', 'forward'],
   )
   assert.ok(events[2].t - sunset > 10 * MIN)
+  assert.match(nextCrossing(events, events[0].t)!.text, /Reverse crossing · Maghrib/)
+  assert.equal(nextCrossing(events, events[1].t)!.event, events[2])
+  assert.equal(nextCrossing(events, events[2].t), undefined)
 })
 
 test('Connections cover layovers, and reject time travel or a missing transfer', () => {
