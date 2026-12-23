@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web-CS9ESnrW.js","./dist-c6pGS8cQ.js","./location-button-D6cxvqeD.js"])))=>i.map(i=>d[i]);
+import{o as e}from"./dist-c6pGS8cQ.js";import{t}from"./synapse-DPoa-85v.js";import{O as n}from"./index-BikPIVjH.js";var r=e(`Geolocation`,{web:()=>n(()=>import(`./web-CS9ESnrW.js`).then(e=>new e.GeolocationWeb),__vite__mapDeps([0,1]),import.meta.url)});n(()=>import(`./location-button-D6cxvqeD.js`).then(e=>e.registerLocationButtonElement(r)),__vite__mapDeps([2,1]),import.meta.url),t();export{r as Geolocation};
