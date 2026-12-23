@@ -36,6 +36,8 @@ Flight observations come from [adsb.lol](https://www.adsb.lol/docs/open-data/his
 
 A historical track can be incomplete. Safar identifies possible outliers, chooses a representative measured path, estimates timing from comparable flights and marks interpolated gaps. **Confirm the route and dates with your ticket.** An estimate does not confirm that a flight operates. Try the operating callsign, search by airports or enter times manually if a number is missing. A [comparison with held-out flights](docs/forecasts.md) shows why supplying your own times matters. Check local guidance for religious decisions.
 
+On an estimate with more than one suitable flight day, choose **Compare paths**. Highlight a different historical flight to see its track and calculated times with your departure and arrival held fixed. The [example from New York to Frankfurt](docs/comparison.jpg) shows why the time can vary even when you know both airport clocks. This comparison works offline, including in the travel file. You can also download the individual results as CSV.
+
 Some flights use a different code over the radio. If you have an airport match but no usable track, **Compare flights** lists other callsigns on the same pair, prioritizing the same airline. Pick a representative path and edit the times. Safar keeps the number from your ticket and identifies the service behind the estimate. You can also use this option when filling in a missing Multi-city leg.
 
 ## Height, calculations and schools
@@ -74,7 +76,7 @@ npm run preview
 
 The check runs unit tests, TypeScript, the production build and Playwright scenarios. The build creates the standalone travel script, bundles the worker, and hashes the offline assets. Deploy the contents of `dist/`, including `.nojekyll`, to the root of the `gh-pages` branch. Source lives on `main`.
 
-Run `npm run check:data` to validate all local flight files. Use `npm run check:forecast` and `npm run check:paths` to reproduce the backtests. The [annual comparison](docs/calculations.md#reproducing-the-berlin-check) uses your own copy of the dissertation.
+Run `npm run check:data` to validate all local flight files. Use `npm run check:forecast` and `npm run check:paths` to reproduce the backtests. The longer `npm run check:ranges` tests the multi-path comparisons in both seasons. The [annual comparison](docs/calculations.md#reproducing-the-berlin-check) uses your own copy of the dissertation.
 
 - [Astronomy and conventions](src/astro)
 - [Travel solver, route matching, forecasting and imports](src/travel)

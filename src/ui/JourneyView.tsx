@@ -1,5 +1,6 @@
 import type { Journey, Leg } from '../travel/types'
 import { AdjustTimes } from './AdjustTimes'
+import { ComparePaths } from './ComparePaths'
 import type { Prefs } from '../storage/local'
 
 import { useState, useMemo, useRef, useEffect } from 'react'
@@ -19,6 +20,7 @@ import {
   Pencil,
   Plus,
   Printer,
+  Waypoints,
   Route,
   CalendarDays,
   Save,
@@ -324,6 +326,7 @@ export default function JourneyView(props: ViewProps) {
   const [showSave, setShowSave] = useState(false)
   const [showDownload, setShowDownload] = useState(false)
   const [adjust, setAdjust] = useState(false)
+  const [comparison, compare] = useState(false)
   const [mode, setMode] = useState<ClockMode>('departure')
   const [full, all] = useState(false)
   const [name, setName] = useState(journey.name)
@@ -350,6 +353,7 @@ export default function JourneyView(props: ViewProps) {
   }
   const context = { at, mode, journey, prefs, seek }
   const uniqueLegs = legs.filter((l) => l.mode !== 'layover')
+  const alternatives = legs.filter((l) => l.alternatives?.length)
   const forecast = legs.some((l) => l.source === 'forecast' || l.source === 'airports')
   return (
     <main className="wrap travel-page result-page">
@@ -377,6 +381,11 @@ export default function JourneyView(props: ViewProps) {
             <button type="button" className="adjust-btn" onClick={() => setAdjust(true)}>
               <Clock3 size={14} /> Adjust times
             </button>
+            {alternatives.length > 0 && (
+              <button type="button" className="adjust-btn" onClick={() => compare(true)}>
+                <Waypoints size={15} /> Compare paths
+              </button>
+            )}
           </div>
         </div>
         <div className="btns">
@@ -414,6 +423,15 @@ export default function JourneyView(props: ViewProps) {
           </button>
         </div>
       </div>
+      {comparison && (
+        <ComparePaths
+          route={alternatives}
+          rules={journey.rules}
+          at={at}
+          twelve={prefs.twelve}
+          onClose={() => compare(false)}
+        />
+      )}
       {adjust && (
         <AdjustTimes
           route={uniqueLegs}

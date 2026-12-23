@@ -414,6 +414,20 @@ export function flightFromHistory(
     ...p,
     t: start + (span * (p.t - chosen.start)) / chosen.span,
   }))
+  const alternatives: NonNullable<Leg['alternatives']> = []
+  const dates = new Set([chosen.date])
+  // Keep a small sample of the other accepted flight days. Retain all
+  // profile knots, including gap flags, without any aircraft identifiers.
+  for (const h of [...used].sort((a, b) => b.start - a.start)) {
+    if (dates.has(h.date)) continue
+    alternatives.push({
+      date: h.date,
+      archive: h.provider,
+      points: bridgeHeights(h, used).points,
+    })
+    dates.add(h.date)
+    if (alternatives.length === 6) break
+  }
   const notes: string[] = []
   if (!actual) {
     notes.push(
@@ -444,6 +458,7 @@ export function flightFromHistory(
     label: label || chosen.call,
     source: actual ? 'recorded' : 'forecast',
     points,
+    alternatives: alternatives.length ? alternatives : undefined,
     notes,
     evidence: {
       archive: chosen.provider,

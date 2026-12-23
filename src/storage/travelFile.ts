@@ -35,6 +35,10 @@ const css = `
   #at{width:100%;accent-color:#08685a;cursor:pointer}
   #now,#next{color:#08685a;font-weight:650}
   #now{float:right}
+  #comparisons table{width:100%;text-align:left;border-spacing:0;font:inherit;font-variant-numeric:tabular-nums}
+  #comparisons td,#comparisons th{font-size:14px;padding:8px 4px 8px 0;border-bottom:1px solid #dfe7df}
+  #comparisons th{font-weight:650}
+  #comparisons small{display:block}
   summary{cursor:pointer;font-weight:620}
   footer{margin-bottom:40px}
   @media(max-width:610px){
@@ -47,6 +51,7 @@ const css = `
     .entry{break-inside:avoid}
     figure,footer{break-inside:avoid}
     #at,#now,#next,details{display:none}
+    #comparisons details[open]{display:block}
     img{max-height:230px;object-fit:contain}
   }
 `
@@ -123,6 +128,7 @@ ${nearby}</section>
 <button id="next" hidden></button>
 <p id="position"></p><b id="local"></b><p id="height"></p><p id="qibla"></p>
 <div id="day"></div><small>Local times if you stayed at this point all day. * Estimated time.</small></section>
+<div id="comparisons"></div>
 <details><summary>All solar and prayer crossings</summary>${timeline(legs, j.events, true).map(entry).join('')}</details>
 <section><h2>Itinerary</h2>
 ${legs.map((l) => `<p><b>${html(trackDescription(l))}</b> · ${l.source}</p><small>${html((l.notes || []).join(' '))} ${l.evidence ? 'Track ' + html(l.evidence.callsign) + ' from ' + html(l.evidence.date) + ' · ' + l.evidence.n + ' observations.' : ''}</small>`).join('')}

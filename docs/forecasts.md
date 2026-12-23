@@ -30,6 +30,18 @@ For a ticket without a known path, **Compare flights** can show actual operating
 
 The code for [matching and interpolation](../src/travel/forecast.ts), [timing estimates](../src/travel/services.ts), [connections](../src/travel/findFlights.ts) and [moving crossings](../src/travel/events.ts) is available in this repository. See [data coverage and licensing](data.md) for source details.
 
+## What if the pilot takes another route?
+
+Select **Compare paths** on a forecast with multiple usable flight days. On a connecting trip, choose the sector. The green line is the selected path. Violet lines show other flown routes. A dotted segment marks a reception gap. You can highlight an alternative without changing your plan.
+
+![Safar comparing five paths from New York to Frankfurt at the same planned times](comparison.jpg)
+
+The [calculation](../src/travel/comparison.ts) uses the planned path plus up to six other recent days from the same screened sample. Each path keeps its own altitude, gaps and relative progress through the flight. Its timestamps are scaled to the same planned departure and arrival. This isolates differences due to the track, speed profile and altitude. To check a delay separately, use **Adjust times**.
+
+Each row counts the paths with a forward crossing of that kind during the flight. The earliest and latest displayed minutes use the departure clock, switching to UTC if its offset changes in flight. A day suffix refers to the date on this clock. When a path crosses the same boundary more than once or times are over three hours apart, the individual values are shown without a combined range. The CSV includes flagged reverse crossings, rule changes and coordinates for every sample. The offline travel file calculates the summary on demand.
+
+These are sample ranges. A later flight may follow a different route or use a different cruise altitude. An unobserved part of several tracks may also have been interpolated in similar ways. A narrow spread can therefore underestimate the actual uncertainty.
+
 ## How well did it work on unseen flights?
 
 These are historical simulations of the bundled models. They favor regular services with good receiver coverage. They do not measure actual visibility, guarantee a prayer time, assess religious decisions or cover every source of error. The results can differ with the dataset and time-zone rules.
@@ -65,3 +77,16 @@ There were 121 forward crossings of the five prayer starts or sunrise on the ref
 | Recorded start and end | 232 of 233 | 121 | 0 | 1 | 0.8 / 5.2 min |
 
 The agreement is between calculations made on different trajectories. The model cannot know future winds, delays, changes of aircraft, weather or reroutes. Use the results for planning and check the route as you travel.
+
+### Seasonal comparison
+
+Run `npm run check:ranges` to repeat the December experiment and apply the same selection rules to July. The July sample includes 325 flights and 150 forward prayer or sunrise crossings. With the projected times, 263 flights had an identical event list, 44 crossings were missed and 38 were added. Absolute errors for the 106 matched crossings were 6.2 minutes at the median and 32 minutes at the 90th percentile. Supplying the actual airborne start and end times raised agreement to 322 flights, with no missing events and three additional events. The matched error fell to 0.7 minutes at the median and 3.3 minutes at the 90th percentile.
+
+For each withheld flight, the test also uses those same start and end times on up to seven previous paths. It compares the displayed minute on the withheld recording with the range in **Compare paths**, including the two endpoints of the range. If a crossing is missing from every comparison path, repeated or too far apart for a single range, it is listed separately.
+
+| Sample | Within range | Outside range | No single range | Range width, median / 90th percentile |
+| --- | ---: | ---: | ---: | ---: |
+| December | 86 | 34 | 1 | 2 / 5 min |
+| July | 107 | 41 | 2 | 1 / 4 min |
+
+Even when the clocks are fixed, 75 of the 268 comparable times fall outside the range of earlier routes. Allow for uncertainty and recheck when your actual position or timing differs from the plan.

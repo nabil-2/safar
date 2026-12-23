@@ -68,6 +68,9 @@ export interface Leg {
   points: TrackPoint[]
   label?: string
   evidence?: Evidence
+  /** Accepted paths on other dates. Original UTC instants are preserved
+   * to support repeated time changes without compounding interpolation. */
+  alternatives?: { date: string; archive: Evidence['archive']; points: TrackPoint[] }[]
   timing?: FlightTiming
   directions?: Maneuver[]
   notes?: string[]

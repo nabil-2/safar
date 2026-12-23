@@ -197,6 +197,28 @@ export function parseJourney(text: string) {
           ].every(Number.isFinite))
       )
         throw new Error('Invalid flight details.')
+      if (l.alternatives != null) {
+        if (
+          !Array.isArray(l.alternatives) ||
+          !e ||
+          l.mode !== 'flight' ||
+          l.alternatives.length > 6
+        )
+          throw new Error('Invalid comparison paths.')
+        const dates = new Set([e.date])
+        for (const a of l.alternatives) {
+          if (
+            !a ||
+            !e.observations.includes(a.date) ||
+            dates.has(a.date) ||
+            !['adsb.aero', 'adsb.lol'].includes(a.archive) ||
+            !Array.isArray(a.points)
+          )
+            throw new Error('Invalid comparison flight.')
+          dates.add(a.date)
+          checked({ ...l, points: a.points })
+        }
+      }
       if (l.km != null && (!Number.isFinite(l.km) || l.km < 0)) throw new Error('Invalid distance.')
       if (
         l.directions &&

@@ -1,7 +1,6 @@
-/** Offline backtest using hidden flights from the December sample. Compare a
- * forecast, the same forecast with known start and end times, and the last
- * observed trip. These are agreements between calculated crossings, not
- * observed sunlight or a statement about religious validity. */
+/** Offline backtest on the last recorded trip in each eligible group.
+ * Assess errors with estimated and known clocks, then optionally compare
+ * the held-out times with the range over earlier routes. */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
@@ -14,11 +13,14 @@ import { asCallsign, decode, TrackIndex } from '../src/travel/archive'
 import { cleanTrack, flightFromHistory, median } from '../src/travel/forecast'
 import { bucket } from '../src/travel/services'
 import { crossingTimes } from '../src/travel/events'
+import { comparisonPaths, crossingRanges } from '../src/travel/comparison'
 import { along, endOf, retime, startOf } from '../src/travel/path'
 import type { Leg, Crossing } from '../src/travel/types'
 
+const dirName = 'public/data/flights/' + (process.argv.includes('--summer') ? '07/' : '')
+const evaluateRanges = process.argv.includes('--ranges')
 const load = <T>(name: string) =>
-  JSON.parse(gunzipSync(readFileSync('public/data/flights/' + name + '.bin')).toString()) as T
+  JSON.parse(gunzipSync(readFileSync(dirName + name + '.bin')).toString()) as T
 const dir = directory(JSON.parse(readFileSync('public/data/airports.json', 'utf8')))
 const climate = convention()
 const original = globalThis.fetch
@@ -32,7 +34,7 @@ try {
   globalThis.fetch = original
 }
 
-const input = new TrackIndex(gunzipSync(readFileSync('public/data/flights/index.bin')))
+const input = new TrackIndex(gunzipSync(readFileSync(dirName + 'index.bin')))
 const groups = new Map<string, number[]>()
 for (let i = 0; i < input.length; i++) {
   const row = input.row(i)
@@ -98,6 +100,11 @@ function metrics() {
 }
 const forecast = metrics(),
   adjusted = metrics()
+const widths: number[] = []
+let comparableFlights = 0,
+  comparableEvents = 0,
+  inside = 0,
+  unavailable = 0
 const altitude: number[] = [],
   km: number[] = [],
   starts: number[] = [],
@@ -121,7 +128,29 @@ for (const ids of groups.values()) {
   const fixed = retime(predicted, startOf(actual), endOf(actual))
   const observed = primary(actual)
   forecast.add(observed, primary(predicted))
-  adjusted.add(observed, primary(fixed))
+  const timed = primary(fixed)
+  adjusted.add(observed, timed)
+  if (evaluateRanges && fixed.alternatives?.length) {
+    comparableFlights++
+    comparableEvents += observed.length
+    // Measure coverage of displayed minutes, as in the comparison viewer.
+    // Skip additional solves when the reference has no events to test.
+    if (observed.length) {
+      const sample = comparisonPaths(fixed)
+      assert.ok(sample.every((p) => p.date < date))
+      const ranges = crossingRanges([timed, ...sample.slice(1).map((p) => primary(p.leg))])
+      for (const e of observed) {
+        const row = ranges.find((r) => r.key === e.key)
+        if (!row?.range || observed.filter((v) => v.key === e.key).length > 1) {
+          unavailable++
+          continue
+        }
+        const [low, high] = row.range
+        widths.push((high - low) / MIN)
+        if (e.display >= low && e.display <= high) inside++
+      }
+    }
+  }
   events += observed.length
   starts.push(Math.abs(startOf(actual) - startOf(predicted)) / MIN)
   durations.push(Math.abs(test.span - (endOf(predicted) - startOf(predicted))) / MIN)
@@ -151,3 +180,14 @@ console.log('Absolute error [median, p90]', {
 })
 console.log('Using predicted times', forecast.values())
 console.log('With start and end times supplied', adjusted.values())
+if (evaluateRanges) {
+  assert.equal(widths.length + unavailable, comparableEvents)
+  console.log('Comparison of displayed minutes with start and end times supplied', {
+    comparableFlights,
+    comparableEvents,
+    unavailable,
+    inside,
+    outside: widths.length - inside,
+    widthMinutes: summary(widths),
+  })
+}

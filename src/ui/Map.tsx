@@ -112,6 +112,7 @@ function seek(map: L.Map, path: L.LatLng[], points: TrackPoint[], click: L.LatLn
 
 interface MapProps {
   legs?: Leg[]
+  alternatives?: TrackPoint[][]
   pins?: Place[]
   events?: Crossing[]
   current?: TrackPoint
@@ -123,19 +124,27 @@ interface MapProps {
   streetDefault?: boolean
 }
 const emptyLegs: Leg[] = [],
+  emptyAlternatives: TrackPoint[][] = [],
   emptyEvents: Crossing[] = [],
   emptyPins: Place[] = []
 export default function RouteMap(props: MapProps) {
-  const { legs, pins, center } = props
+  const { legs, pins, center, alternatives } = props
   const sheet = useMemo(
-    () => mapSheet([...(legs ?? []).map((l) => l.points), pins ?? [], center ? [center] : []]),
-    [legs, pins, center],
+    () =>
+      mapSheet([
+        ...(legs ?? []).map((l) => l.points),
+        ...(alternatives ?? []),
+        pins ?? [],
+        center ? [center] : [],
+      ]),
+    [legs, pins, center, alternatives],
   )
   return <MapSheet key={sheet} {...props} sheet={sheet} />
 }
 function MapSheet({
   sheet,
   legs = emptyLegs,
+  alternatives = emptyAlternatives,
   pins = emptyPins,
   events = emptyEvents,
   current,
@@ -255,6 +264,35 @@ function MapSheet({
       bounds.extend(v)
     }
     let legNo = 0
+    const paintPath = (path: TrackPoint[], pts: L.LatLng[], secondary = false) => {
+      const style = {
+        interactive: false,
+        color: secondary ? '#6b5b9e' : '#066b61',
+        weight: secondary ? 2 : 4,
+        opacity: secondary ? 0.73 : 1,
+      }
+      if (path.some((p) => p.gap)) L.polyline(pts, { ...style, opacity: 0.14 }).addTo(overlay)
+      let start = 0
+      for (let i = 2; i <= pts.length; i++) {
+        if (i === pts.length || path[i].gap !== path[i - 1].gap) {
+          L.polyline(pts.slice(start, i), {
+            ...style,
+            dashArray: path[i - 1].gap ? (secondary ? '3 6' : '4 8') : undefined,
+          }).addTo(overlay)
+          start = i - 1
+        }
+      }
+    }
+    for (const path of alternatives) {
+      let pivot = lon
+      const points = path.map((p) => {
+        const v = atLon(p, pivot)
+        pivot = v.lng
+        bounds.extend(v)
+        return v
+      })
+      paintPath(path, points, true)
+    }
     for (const leg of legs) {
       const pts = leg.points.map((p) => {
         const pt = atLon(p, lon)
@@ -267,27 +305,7 @@ function MapSheet({
       L.polyline(pts, { color: 'white', weight: 7, opacity: 0.93, interactive: false }).addTo(
         overlay,
       )
-      const hit = L.polyline(pts, {
-        color: '#066b61',
-        weight: 4,
-        opacity: 1,
-        interactive: false,
-      }).addTo(overlay)
-      if (leg.points.some((p) => p.gap)) {
-        hit.setStyle({ opacity: 0.14 })
-        let start = 0
-        for (let i = 2; i <= pts.length; i++) {
-          if (i === pts.length || leg.points[i].gap !== leg.points[i - 1].gap) {
-            L.polyline(pts.slice(start, i), {
-              interactive: false,
-              color: '#07685e',
-              weight: 4,
-              dashArray: leg.points[i - 1].gap ? '4 8' : undefined,
-            }).addTo(overlay)
-            start = i - 1
-          }
-        }
-      }
+      paintPath(leg.points, pts)
       if (callbacks.current.onSeek) {
         L.polyline(pts, { weight: 24, opacity: 0.001, bubblingMouseEvents: false })
           .on('click', (e) => {
@@ -317,7 +335,7 @@ function MapSheet({
         (bounds.getNorth() !== bounds.getSouth() || bounds.getEast() !== bounds.getWest())
       )
         map.fitBounds(bounds, {
-          paddingTopLeft: [38, 48],
+          paddingTopLeft: [38, map.getSize().x < 440 ? 67 : 53],
           paddingBottomRight: [map.getSize().x < 420 ? 62 : 58, 39],
           maxZoom: 15,
           animate: false,
@@ -343,7 +361,7 @@ function MapSheet({
       map.off('zoomend', draw)
       overlay.remove()
     }
-  }, [legs, pins, initialZoom, events, center])
+  }, [legs, alternatives, pins, initialZoom, events, center])
 
   useEffect(() => {
     const map = handle.current!

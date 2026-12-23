@@ -1715,3 +1715,104 @@ main.result-page {
 .point-card .find-route-point + .notice {
   margin: 8px 0;
 }
+
+.path-comparison .compare-map {
+  height: clamp(200px, 30vh, 295px);
+  border-radius: 15px;
+  margin-top: 15px;
+}
+.path-comparison p {
+  margin-top: 4px;
+  font-size: 13px;
+}
+.path-comparison .path-legend {
+  display: flex;
+  align-items: center;
+  gap: 5px 16px;
+  flex-wrap: wrap;
+  padding: 10px 0 16px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.path-legend i {
+  display: inline-block;
+  vertical-align: middle;
+  width: 18px;
+  margin-right: 6px;
+  border-bottom: 3px solid #066b61;
+  border-radius: 3px;
+}
+.path-legend span:nth-child(2) i {
+  border-color: #8574b7;
+}
+.path-legend span:nth-child(3) i {
+  border-style: dotted;
+  border-width: 0 0 3px;
+  border-radius: 0;
+}
+.path-comparison .form-field {
+  margin-bottom: 14px;
+}
+.path-comparison .form-field svg {
+  color: var(--accent);
+  margin-right: 4px;
+  vertical-align: text-bottom;
+}
+.path-comparison table {
+  width: 100%;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 10px;
+}
+.path-comparison th,
+.path-comparison td {
+  border-bottom: 1px solid var(--line);
+  padding: 9px 5px 9px 0;
+  font-weight: 550;
+}
+.path-comparison th {
+  font-weight: 650;
+  letter-spacing: -0.02em;
+}
+.path-comparison thead th {
+  font-size: 12px;
+  color: var(--muted);
+}
+.path-comparison th:first-child {
+  width: 29%;
+}
+.path-comparison th:nth-child(2) {
+  width: 27%;
+}
+.path-comparison .prayer-icon {
+  width: 21px;
+  height: 21px;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.path-comparison td:nth-child(2) {
+  color: var(--accent);
+  font-weight: 650;
+}
+.path-comparison small {
+  font-size: 12px;
+  font-weight: 500;
+}
+.path-comparison .secondary {
+  margin-top: 15px;
+}
+@media (max-width: 485px) {
+  .path-comparison table {
+    font-size: 13px;
+    table-layout: fixed;
+    overflow-wrap: anywhere;
+  }
+  .path-comparison .prayer-icon {
+    display: none;
+  }
+  .path-comparison .compare-map {
+    height: 203px;
+  }
+}

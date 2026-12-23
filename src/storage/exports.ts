@@ -1,4 +1,5 @@
-import type { Journey } from '../travel/types'
+import type { Journey, Leg, Crossing } from '../travel/types'
+import { comparisonPaths } from '../travel/comparison'
 import { clock, localDate, zoneLabel } from '../geo/time'
 import { displayTime, schedule } from '../astro/schedule'
 import { primaryEvent, localNoon, atZone } from '../travel/presentation'
@@ -259,15 +260,81 @@ export async function download(
     ext = 'csv'
   }
   if (signal?.aborted) return
+  saveFile(
+    j.name,
+    body,
+    type,
+    (kind === 'track' ? '-route' : kind === 'points' ? '-points' : '-prayers') + '.' + ext,
+  )
+}
+
+export function comparisonCSV(leg: Leg, results: Crossing[][]) {
+  const paths = comparisonPaths(leg)
+  return csv([
+    [
+      'flight',
+      'callsign',
+      'from',
+      'to',
+      'recorded_date',
+      'archive',
+      'plan',
+      'departure_utc',
+      'arrival_utc',
+      'event',
+      'display_utc',
+      'time_utc',
+      'lat',
+      'lon',
+      'altitude_m',
+      'ground_m',
+      'horizon_m',
+      'basis',
+      'direction',
+      'interpolated',
+      'skipped_offset',
+      'overlap',
+    ],
+    ...paths.flatMap(({ date, archive }, i) => {
+      const identity = [
+        leg.label ?? '',
+        leg.evidence!.callsign,
+        leg.from.code ?? '',
+        leg.to.code ?? '',
+        date,
+        archive,
+        i === 0 ? 1 : 0,
+        new Date(firstTime([leg])).toISOString(),
+        new Date(lastTime([leg])).toISOString(),
+      ]
+      if (!results[i].length) return [[...identity, 'No crossing', ...Array(12).fill('')]]
+      return results[i].map((e) => [
+        ...identity,
+        names[e.key],
+        new Date(e.display).toISOString(),
+        new Date(e.t).toISOString(),
+        e.point.lat,
+        e.point.lon,
+        e.point.altitude,
+        e.point.ground,
+        e.point.horizon,
+        e.basis,
+        e.direction,
+        e.point.gap ? 1 : 0,
+        e.skippedOffset ? 1 : 0,
+        e.conflict ? 1 : 0,
+      ])
+    }),
+  ])
+}
+
+export function saveFile(name: string, body: string, type: string, suffix: string) {
   const link = document.createElement('a')
   link.download =
-    (j.name
+    (name
       .replace(/[^\p{L}\p{N}]+/gu, '-')
       .replace(/^-|-$/g, '')
-      .slice(0, 90) || 'Safar') +
-    (kind === 'track' ? '-route' : kind === 'points' ? '-points' : '-prayers') +
-    '.' +
-    ext
+      .slice(0, 90) || 'Safar') + suffix
   const obj = URL.createObjectURL(new Blob([body], { type: type + ';charset=utf-8' }))
   link.href = obj
   document.body.append(link)
