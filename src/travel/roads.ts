@@ -1,0 +1,192 @@
+import { lerp, SECOND, type Coordinate } from '../astro/math'
+import { distance, validPoint } from '../geo/geometry'
+import {
+  detailedTerrain,
+  elevation,
+  horizon,
+  loadTerrain,
+  terrainReady,
+  timeout,
+} from '../geo/terrain'
+import { checked } from './path'
+import type { Leg, Maneuver, Place, TrackPoint } from './types'
+
+interface Step {
+  maneuver: { type: string; modifier?: string; exit?: number }
+  name: string
+  ref?: string
+  duration: number
+  distance: number
+}
+interface RoadSection {
+  steps: Step[]
+  annotation: { duration: number[]; distance: number[] }
+  summary: string
+}
+export interface Road {
+  distance: number
+  duration: number
+  geometry: { coordinates: [number, number][] }
+  legs: RoadSection[]
+}
+
+function instruction(step: Step) {
+  const { type, modifier, exit } = step.maneuver
+  if (type === 'arrive') return 'Arrive at stop'
+  const road = [step.name, step.ref].filter(Boolean).join(' · ')
+  const turn =
+    type === 'depart'
+      ? 'Depart'
+      : type.includes('roundabout')
+        ? exit
+          ? 'Take exit ' + exit + ' at the roundabout'
+          : 'Follow the roundabout'
+        : type === 'new name'
+          ? 'Continue'
+          : [type, modifier].filter(Boolean).join(' ')
+  return turn.charAt(0).toUpperCase() + turn.slice(1) + (road ? ' onto ' + road : '')
+}
+
+let lastRequest = 0
+export async function roadChoices(stops: Place[], signal?: AbortSignal): Promise<Road[]> {
+  if (stops.length < 2 || !stops.every(validPoint))
+    throw new Error('Choose a start and destination.')
+  const pairs = stops.map((p) => p.lon.toFixed(6) + ',' + p.lat.toFixed(6)).join(';')
+  const url =
+    'https://routing.openstreetmap.de/routed-car/route/v1/driving/' +
+    pairs +
+    '?overview=full&steps=true&annotations=duration,distance&geometries=geojson&alternatives=true'
+  if (Date.now() - lastRequest < 1050) throw new Error('Please wait a second before routing again.')
+  lastRequest = Date.now()
+  const response = await fetch(url, { signal: timeout(25000, signal) })
+  if (!response.ok)
+    throw new Error('Road service unavailable. Try changing stops or import a track.')
+  const result = (await response.json()) as {
+    code: string
+    routes?: Road[]
+    waypoints?: { distance: number }[]
+  }
+  if (!result.routes?.length || result.code !== 'Ok')
+    throw new Error('No drivable route was found. Adjust your stops or import a track.')
+  if (result.waypoints?.some((w) => w.distance > 5000))
+    throw new Error('A stop is over 5 km from a drivable road. Move the pin closer to a road.')
+  return result.routes.filter((x) => x.duration > 0 && x.distance > 0)
+}
+
+export function roadName(road: Road) {
+  return (
+    road.legs
+      .map((l) => l.summary)
+      .filter(Boolean)
+      .join(' · ') || 'Road route'
+  )
+}
+
+export function geometry(road: Road) {
+  return road.geometry.coordinates.map(([lon, lat]) => ({ lon, lat }))
+}
+
+/** OSRM's per-edge durations preserve variable speeds on the full geometry.
+ * If a server omits annotations, distribute time using measured distance. */
+export function roadLeg(
+  road: Road,
+  stops: Place[],
+  start: number,
+  arrival: number | null,
+  eye: number,
+  mode: 'road' | 'bus',
+  read: (p: Coordinate) => number = elevation,
+  terrainNote = 'Using the offline elevation grid.',
+): Leg {
+  const span = arrival == null ? road.duration * SECOND : arrival - start
+  if (!Number.isFinite(span) || span <= 0) throw new Error('Arrival must be after departure.')
+  const coords = geometry(road)
+  if (coords.length < 2 || !coords.every(validPoint))
+    throw new Error('Route has no valid geometry.')
+  const durations = road.legs.flatMap((l) => l.annotation?.duration || [])
+  const useTimes = durations.length === coords.length - 1 && durations.every((n) => n >= 0)
+  const weights = coords
+    .slice(1)
+    .map((p, i) => Math.max(0.001, useTimes ? durations[i] : distance(coords[i], p)))
+  const total = weights.reduce((x, y) => x + y, 0)
+  const path: TrackPoint[] = []
+  let cumulative = 0,
+    previous = 0
+  for (let i = 0; i < coords.length; i++) {
+    const p = coords[i],
+      t = lerp(start, start + span, cumulative / total)
+    const ground = read(p),
+      altitude = ground + eye
+    if (i === 0 || t > path.at(-1)!.t) {
+      const here = { ...p, t, ground, altitude, horizon: ground }
+      path.push(here)
+      const prev = path[previous]
+      if (
+        i === 0 ||
+        i === coords.length - 1 ||
+        distance(p, prev) > 0.5 ||
+        Math.abs(ground - prev.ground) > 35 ||
+        t - prev.t > 60000
+      ) {
+        here.horizon = horizon(p, altitude, ground, read)
+        for (let j = previous + 1; j < path.length - 1; j++) {
+          const q = path[j]
+          q.horizon = Math.min(
+            q.ground,
+            lerp(prev.horizon, here.horizon, (q.t - prev.t) / (t - prev.t)),
+          )
+        }
+        previous = path.length - 1
+      }
+    }
+    cumulative += weights[i] || 0
+  }
+  path[path.length - 1].t = start + span
+  let elapsed = 0
+  const directions: Maneuver[] = []
+  for (const segment of road.legs) {
+    for (const step of segment.steps) {
+      directions.push({
+        instruction: instruction(step),
+        t: Math.min(start + span, start + (span * elapsed) / road.duration),
+        km: step.distance / 1000,
+      })
+      elapsed += step.duration
+    }
+  }
+  const notes = [terrainNote]
+  if (mode === 'bus')
+    notes.push('Driving route with estimated bus timing. Add stops to follow your actual bus.')
+  if (!useTimes) notes.push('No per-road speed data. Travel time is spread by distance.')
+  return checked({
+    mode,
+    source: 'osrm',
+    from: stops[0],
+    to: stops.at(-1)!,
+    label: roadName(road),
+    points: path,
+    km: road.distance / 1000,
+    directions,
+    notes,
+  })
+}
+
+export async function routeTerrain(points: Coordinate[], detailed: boolean, signal?: AbortSignal) {
+  await loadTerrain().catch(() => undefined)
+  if (!detailed)
+    return {
+      read: elevation,
+      note: terrainReady()
+        ? 'Using the coarse offline elevation grid.'
+        : 'Terrain was unavailable. Ground estimates use sea level.',
+    }
+  const tiles = await detailedTerrain(points, signal)
+  const note = tiles.count
+    ? tiles.complete
+      ? 'Terrain sampled along the route.'
+      : 'Some terrain tiles were unavailable. Gaps use the offline grid.'
+    : terrainReady()
+      ? 'Detailed terrain unavailable. Using the coarse offline elevation grid.'
+      : 'Terrain unavailable. Ground estimates use sea level.'
+  return { read: tiles.read, note }
+}
