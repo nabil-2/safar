@@ -284,6 +284,9 @@ test('roads retain durations, ground height and directions in a saved offline le
   await button(page, 'Next road step').click()
   await expect(page.locator('.rail-controls')).toContainText('1h / 3h')
   await button(page, 'Download').click()
+  await expect(page.locator('.print-drive')).toHaveCount(0)
+  await page.getByRole('switch', { name: /Print driving directions/ }).check()
+  await expect(page.locator('.print-drive')).toContainText('Turn right onto A 24')
   const download = page.waitForEvent('download')
   await page.locator('.export-list button').first().click()
   const path = info.outputPath('drive.html')
@@ -427,6 +430,42 @@ test('the offline sample links prayer rows and flight positions on a phone', asy
     .click({ position: { x: (541 * box.width) / 1400, y: (68 * box.height) / 500 } })
   await expect(page.locator('#focus')).toContainText('Fajr · 06:19 UTC')
   await noOverflow(page)
+})
+
+test('a dark phone prints the full map, both clocks and an optional expanded schedule offline', async ({
+  page,
+  context,
+}) => {
+  await today(page)
+  await context.setOffline(true)
+  await page.setViewportSize({ width: 390, height: 844 })
+  const json = await page.evaluate(() => fetch('./examples/sq25.json').then((res) => res.text()))
+  await tab(page, 'Saved trips').click()
+  await field(page, 'Restore journey').setInputFiles({
+    name: 'sq25.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(json),
+  })
+  await expect(page.locator('.timeline')).toBeVisible()
+  await button(page, 'Switch to dark mode').click()
+  await field(page, 'Timeline time zone').selectOption('arrival')
+  const paper = page.locator('.print-itinerary')
+  await expect(paper).toBeHidden()
+  await expect(paper.locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/)
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.locator('.trip-map')).toBeHidden()
+  await expect(paper).toBeVisible()
+  await expect(paper.locator('img')).toHaveJSProperty('naturalWidth', 1400)
+  await expect(paper.locator('thead')).toContainText('Asia/Singapore')
+  await expect(paper.locator('tbody tr')).toHaveCount(11)
+  await expect(paper.locator('tbody tr').nth(1)).toContainText('14:19')
+  await expect(paper.locator('tbody tr').nth(1)).toContainText('06:19')
+  await expect(paper.locator('tbody tr').last()).toContainText('Arrive SIN')
+  await expect(paper.locator('.print-stops')).toContainText('after arrival')
+  await noOverflow(page)
+  await page.emulateMedia({ media: 'screen' })
+  await button(page, 'Show all crossings').click()
+  await expect(paper.locator('tbody tr')).toHaveCount(33)
 })
 
 test('historical timing lookups are cached separately from path observations', async ({

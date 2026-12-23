@@ -53,19 +53,29 @@ const css = `
   #comparisons small{display:block}
   summary{cursor:pointer;font-weight:620}
   footer{margin-bottom:40px}
-  @media(max-width:610px){
+  @media screen and (max-width:610px){
    .entry{grid-template-columns:95px 1fr;gap:4px 10px}.entry span:last-child{grid-column:2}
    section,details,#explore{padding:15px}#day{grid-template-columns:repeat(3,1fr)}
    h1{font-size:30px}
    figcaption{font-size:12px;padding:8px 15px}
   }
   @media print{
-    body{width:100%;font-size:12px;background:white}
-    .entry{break-inside:avoid;padding:6px 0}
-    figure,footer{break-inside:avoid}
-    #explore,#pin,details,.interactive,#instructions,nav{display:none}
+    body{width:100%;font-size:12px;line-height:1.28;background:white}
+    header{margin:0 0 8px}header b{font-size:11px}
+    h1{font-size:25px}h2{font-size:21px}
+    small,footer,figcaption{font-size:11.5px}
+    section,figure,details{margin:10px 0;border-radius:12px}
+    section,details{padding:10px 14px}
+    figcaption{text-align:center;padding:5px}
+    .entry{break-inside:avoid;padding:5px 0;grid-template-columns:20% 30% 1fr;gap:12px}
+    .entry b{font-size:13px}
+    .entry[aria-current]{background:none;padding-left:0;border-left:0}
+    .entry small br{display:none}
+    figure,footer,#nearby,#comparisons details,tr{break-inside:avoid}
+    h2,summary{break-after:avoid}
+    #explore,#pin,details,.interactive,#instructions,header nav{display:none}
     #comparisons details[open],details.drive[open]{display:block}
-    img{max-height:230px;object-fit:contain}
+    img{max-height:175px;object-fit:contain}
   }
 `
 const html = (s: string) =>
@@ -130,7 +140,7 @@ export function renderTravelFile(
       : trackDescription(legs[r.leg])
     return `<button class="entry ${e ? '' : 'mark'}" data-at="${r.t}" data-leg="${r.leg}" data-name="${html(event)}">
       <span class="times"><b>${clock(t, 'UTC', prefs.twelve)} UTC</b><small>${dateLabel(t, 'UTC', true)}</small></span>
-      <span><b>${html(event)}</b><small>${clock(t, r.zone, prefs.twelve)} ${zoneLabel(t, r.zone)}<br>${dateLabel(t, r.zone)}</small></span>
+      <span><b>${html(event)}</b><small>${clock(t, r.zone, prefs.twelve)} ${zoneLabel(t, r.zone)} <br>${dateLabel(t, r.zone)}</small></span>
       <span>${html(info)}<small>${duration(r.t - start)} from departure</small></span></button>`
   }
   return `<!DOCTYPE html>

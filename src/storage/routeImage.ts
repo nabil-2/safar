@@ -5,9 +5,23 @@ import { routeLayout } from './routeLayout'
 import { primaryEvent } from '../travel/presentation'
 import type { Journey } from '../travel/types'
 
+// Printing and HTML export use an identical map, independent of the current
+// zoom, theme or viewport. Let the browser reclaim it with its itinerary.
+const previews = new WeakMap<Journey, Promise<string>>()
+export function routeImage(j: Journey) {
+  const cached = previews.get(j)
+  if (cached) return cached
+  const result = drawRoute(j).catch((error) => {
+    previews.delete(j)
+    throw error
+  })
+  previews.set(j, result)
+  return result
+}
+
 /** Render the Natural Earth tiles into the portable file. No external
  * imagery is needed and the canvas never contains online map tiles. */
-export async function routeImage(j: Journey) {
+async function drawRoute(j: Journey) {
   const { w, h, sheet, legs, scale, ox, oy, locate } = routeLayout(j.legs.map((l) => l.points))
   const { vector } = await mapData(sheet)
   const canvas = document.createElement('canvas')

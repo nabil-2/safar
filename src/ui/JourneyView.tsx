@@ -1,6 +1,7 @@
 import type { Journey, Leg } from '../travel/types'
 import { AdjustTimes } from './AdjustTimes'
 import { ComparePaths } from './ComparePaths'
+import { PrintJourney } from './PrintJourney'
 import type { Prefs } from '../storage/local'
 
 import { useState, useMemo, useRef, useEffect } from 'react'
@@ -34,7 +35,7 @@ import { primaryEvent, type ClockMode } from '../travel/presentation'
 import { LegInfo, LegLine, sourceLabels } from './Leg'
 import RouteMap from './Map'
 import { Elevation, Position, Timeline } from './Timeline'
-import { errorText, km, Modal, Notice, Tabs, useNow, Wait } from './common'
+import { errorText, km, Modal, Notice, Switch, Tabs, useNow, Wait } from './common'
 import type { DownloadKind } from '../storage/exports'
 
 interface ViewProps {
@@ -94,10 +95,14 @@ const fileTypes = {
 function Downloads({
   journey,
   prefs,
+  directions,
+  onDirections,
   close,
 }: {
   journey: Journey
   prefs: Prefs
+  directions: boolean
+  onDirections: (enabled: boolean) => void
   close: () => void
 }) {
   const [busy, setBusy] = useState<DownloadKind>()
@@ -187,6 +192,14 @@ function Downloads({
       )}
       {message && <Notice kind="good">{message}</Notice>}
       {error && <Notice kind="bad">{error}</Notice>}
+      {journey.legs.some((l) => l.directions?.length) && (
+        <Switch
+          title="Print driving directions"
+          hint="Add the planned road steps after the prayer times."
+          checked={directions}
+          onChange={onDirections}
+        />
+      )}
       <button
         className="secondary"
         onClick={() => {
@@ -330,6 +343,7 @@ export default function JourneyView(props: ViewProps) {
   const [position, setPosition] = useState(start)
   const [showSave, setShowSave] = useState(false)
   const [showDownload, setShowDownload] = useState(false)
+  const [directions, printDirections] = useState(false)
   const [adjust, setAdjust] = useState(false)
   const [comparison, compare] = useState(false)
   const [mode, setMode] = useState<ClockMode>('departure')
@@ -362,6 +376,13 @@ export default function JourneyView(props: ViewProps) {
   const forecast = legs.some((l) => l.source === 'forecast' || l.source === 'airports')
   return (
     <main className="wrap travel-page result-page">
+      <PrintJourney
+        journey={journey}
+        prefs={prefs}
+        full={full}
+        mode={mode}
+        directions={directions}
+      />
       <div className="split back-row">
         <button className="text-btn" onClick={onBack}>
           <ArrowLeft size={16} />
@@ -563,7 +584,13 @@ export default function JourneyView(props: ViewProps) {
         </Modal>
       )}
       {showDownload && (
-        <Downloads journey={journey} prefs={prefs} close={() => setShowDownload(false)} />
+        <Downloads
+          journey={journey}
+          prefs={prefs}
+          directions={directions}
+          onDirections={printDirections}
+          close={() => setShowDownload(false)}
+        />
       )}
     </main>
   )

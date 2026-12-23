@@ -1530,58 +1530,6 @@ main.result-page {
     width: 21px;
   }
 }
-@media print {
-  :root {
-    color-scheme: light;
-    --surface: white;
-    --ink: #172929;
-    --muted: #415052;
-    --accent: #0f6050;
-    --soft: #f4f6f5;
-    --line: #d5ddda;
-    --bg: white;
-  }
-  .top,
-  .site-footer,
-  .result-page .btns,
-  .back-row,
-  .rail-controls,
-  .more-btn,
-  .map-actions,
-  .result-tabs,
-  .journey-disclaimer,
-  .result-page .clock-select,
-  .profile input,
-  .result-page .leaflet-control-container {
-    display: none !important;
-  }
-  .results-grid,
-  .results-grid .panel,
-  .results-grid .timeline-box {
-    display: block !important;
-    position: static !important;
-    max-height: none;
-    overflow: visible;
-  }
-  .results-grid .panel {
-    margin-bottom: 14px;
-  }
-  .tl-entry,
-  .trip-map,
-  .point-card,
-  .compass-card,
-  .settings-group {
-    break-inside: avoid;
-  }
-  .trip-map .map-shell {
-    height: 280px;
-  }
-  .timeline-rows {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0 25px;
-  }
-}
 .now-pin.endpoint span {
   background: transparent;
   box-shadow: none;
@@ -1700,11 +1648,6 @@ main.result-page {
 }
 .sequence-fields button.tiny:disabled {
   display: none;
-}
-@media print {
-  .adjust-btn {
-    display: none;
-  }
 }
 
 .point-card .find-route-point {

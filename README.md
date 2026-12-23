@@ -1,6 +1,6 @@
 # Safar
 
-[Open Safar](https://nabil-2.github.io/safar/) · [Plan a trip](https://nabil-2.github.io/safar/#plan) · [Try the altitude demo](https://nabil-2.github.io/safar/about.html#height) · [Open a sample trip](https://nabil-2.github.io/safar/examples/sq25.html)
+[Open Safar](https://nabil-2.github.io/safar/) · [Plan a trip](https://nabil-2.github.io/safar/#plan) · [Try the altitude demo](https://nabil-2.github.io/safar/about.html#height) · [Open a sample trip](https://nabil-2.github.io/safar/examples/sq25.html) · [One-page PDF](https://nabil-2.github.io/safar/art/jfk-fra-sin.pdf)
 
 Safar calculates Islamic prayer times for a place or a moving traveller. The Sun’s position, horizon correction, school rules and prayer crossings are computed on the device. It runs in a mobile or desktop browser and can be installed as a progressive web app.
 
@@ -55,7 +55,7 @@ The default calculation is based on Harun Acaroğlu’s doctoral thesis, *The Ca
 - **Offline travel file** gives you a printable HTML page with the map, timeline and a local solar calculator. Open it in a browser with JavaScript. Select a prayer, tap the track or move the slider to inspect a position. Arrow keys move one minute and Page Up or Down moves 15 minutes.
 - **Safar backup** saves JSON. Import it from Saved trips to restore an itinerary and recalculate it.
 - **Prayer timeline** lists all crossings as CSV. **Prayer times by position** samples the full local day at a chosen interval. **Timed route** exports the path with UTC, ground, observer and horizon heights in metres.
-- **Calendar** adds forward prayer starts and sunrise as UTC events. **Print** also works with a browser’s PDF option.
+- **Calendar** adds forward prayer starts and sunrise as UTC events. **Print or save PDF** puts the entire route on a light map, with the selected clock and local times side by side. With local times selected, the second clock shows UTC. The printout includes altitude and Qibla for each stop and crossing. Select **Show all crossings** for the extended table, or enable **Print driving directions** to add road steps.
 - **Map with prayer markers** exports a GPX track with timed stops, observer elevation and prayer waypoints. Open it in a compatible mapping app. Safar retains ground height, horizon and gap flags when importing its own GPX. Use the JSON backup to keep separate legs, calculation settings and alternative flight paths.
 
 On a road journey, **At point** includes the planned driving step and **Trip details** lists every turn. Tap a step to inspect its location. The offline travel file includes the directions, too. They follow your planned time and path. Check signs and current conditions.
@@ -81,7 +81,7 @@ npm run preview
 
 The check runs unit tests, TypeScript, the production build and Playwright scenarios. The build creates the standalone travel script, bundles the worker, and hashes the offline assets. Deploy the contents of `dist/`, including `.nojekyll`, to the root of the `gh-pages` branch. Source lives on `main`.
 
-The build also runs [the sample trip generator](tools/build-example.ts) offline against the local flight archives. It produces the HTML, JSON and GPX examples. The sample image is the offline map rendered when exporting this trip in Safar. If the chosen paths or crossing positions change, refresh `public/art/jfk-fra-sin.png` from the exported file and check the new map markers.
+The build also runs [the sample trip generator](tools/build-example.ts) offline against the local flight archives. It produces the HTML, JSON and GPX examples. The sample image is the offline map rendered when exporting this trip in Safar. If the chosen paths or crossing positions change, refresh `public/art/jfk-fra-sin.png` from the exported file and check the new map markers. The [example PDF](public/art/jfk-fra-sin.pdf) is a printout of the sample backup with the default departure clock on A4 paper.
 
 Run `npm run check:data` to validate all local flight files. Use `npm run check:forecast` and `npm run check:paths` to reproduce the backtests. The longer `npm run check:ranges` tests the multi-path comparisons in both seasons. The [annual comparison](docs/calculations.md#reproducing-the-berlin-check) uses your own copy of the dissertation.
 
