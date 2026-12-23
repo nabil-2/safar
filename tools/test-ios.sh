@@ -45,7 +45,7 @@ PY
     container=$(xcrun simctl get_app_container "$id" "$bundle" data)
     xcrun simctl launch "$id" "$bundle"
     for step in today journey restored; do
-        for ((i=0;i<95;i++)); do
+        for ((i=0;i<150;i++)); do
             if [[ -s "$container/Documents/error.json" || -s "$container/Documents/$step.json" ]]; then break; fi
             sleep 1
         done
@@ -62,7 +62,12 @@ PY
         fi
         cp "$container/Documents/$step.json" "$out/$kind-$step.json"
         cat "$out/$kind-$step.json"
+        echo
         touch "$container/Documents/$step.done"
+        if [[ "$step" == journey ]]; then
+            xcrun simctl terminate "$id" "$bundle"
+            xcrun simctl launch "$id" "$bundle"
+        fi
     done
     xcrun simctl shutdown "$id"
 }

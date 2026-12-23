@@ -11,7 +11,7 @@
     if (!v) throw new Error(text)
   }
   const until = async (label, read) => {
-    const end = Date.now() + 35000
+    const end = Date.now() + 95000
     do {
       const result = await read()
       if (result) return result
@@ -42,7 +42,7 @@
         data: JSON.stringify(data),
         encoding: 'utf8',
       })
-      if (step === 'error') return
+      if (step !== 'today') return
       await until('screenshot ' + step, async () => {
         try {
           await fs.stat({ directory: 'DOCUMENTS', path: step + '.done' })
@@ -74,19 +74,23 @@
     await until('native offline status', () => one('.offline-badge.is-ready'))
     check(bridge.isNativePlatform(), 'Native bridge missing')
     check(!navigator.onLine, 'Expected simulated or real airplane mode')
-    await until('today', () => document.body.innerText.includes('Maghrib'))
-    check(one('.hijri').innerText.includes('AH'), 'Hijri calendar failed')
-    if (ios && sessionStorage.getItem('saved')) {
-      const expected = sessionStorage.getItem('saved')
+    if (ios && localStorage.getItem('test-timeline')) {
+      const expected = localStorage.getItem('test-timeline')
       one('nav a[href="#saved"]').click()
       ;(await until('native trip after restart', () => one('.saved-main'))).click()
       const timeline = await until('restored timeline', () => one('.timeline'))
       check(timeline.innerText === expected, 'Saved times differ after restart')
       await tap('Compare paths')
       const table = await until('path comparison', () => one('.path-comparison table'))
+      check(table.innerText.includes('5 of 5'), 'Incomplete comparison')
       await snapshot('restored', table.innerText.slice(0, 200))
       return
     }
+    await until(
+      'daily schedule',
+      () => one('.hijri') && document.body.innerText.includes('Maghrib'),
+    )
+    check(one('.hijri').innerText.includes('AH'), 'Hijri calendar failed')
     await snapshot('today', one('.hijri').innerText)
     one('nav a[href="#plan"]').click()
     await tap('Multi-city')
@@ -107,11 +111,8 @@
     await until('saved detail', () => location.hash.startsWith('#saved/') && one('.timeline'))
     scrollTo(0, 0)
     await wait(300)
+    if (ios) localStorage.setItem('test-timeline', one('.timeline').innerText)
     await snapshot('journey', one('.timeline').innerText.slice(0, 310))
-    if (ios) {
-      sessionStorage.setItem('saved', one('.timeline').innerText)
-      location.reload()
-    }
   } catch (e) {
     await result('error', String(e) + ' • ' + document.body.innerText.slice(-1200))
   }

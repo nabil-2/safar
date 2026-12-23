@@ -20,13 +20,22 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run mobile:ios
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Safar-iOS
+          path: mobile-out/*.ipa
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
       - name: Test offline trips on iPhone and iPad
         run: bash tools/test-ios.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: Safar-iOS
-          path: mobile-out
+          name: Simulator-results
+          path: |
+            mobile-out/*.png
+            mobile-out/*.json
           if-no-files-found: warn
           retention-days: 7
           compression-level: 0
